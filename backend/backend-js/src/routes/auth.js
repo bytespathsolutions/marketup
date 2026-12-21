@@ -2,7 +2,6 @@ import { Router } from 'express';
 import { v4 as uuidv4 } from 'uuid';
 import { db } from '../db.js';
 import { requireAuth } from '../middleware/auth.js';
-import { UserLog } from '../models/userLog.js';
 import {
   createAccessToken,
   createRefreshToken,
@@ -13,19 +12,6 @@ import {
 } from '../utils/security.js';
 
 export const authRouter = Router();
-
-const logUserAction = async (req, email, action) => {
-  try {
-    await UserLog.create({
-      email,
-      action,
-      ip: req.ip,
-      userAgent: req.headers['user-agent']
-    });
-  } catch (err) {
-    console.error('Failed to log user action to MongoDB:', err.message);
-  }
-};
 
 authRouter.post('/signup', async (req, res) => {
   const { email, password } = req.body || {};
@@ -45,8 +31,6 @@ authRouter.post('/signup', async (req, res) => {
     'INSERT INTO users (id, email, password_hash) VALUES (?, ?, ?)',
   ).run(id, email, hashPassword(password));
 
-  await logUserAction(req, email, 'signup');
-
   return res.status(201).json(issueTokenPair(id));
 });
 
@@ -56,8 +40,6 @@ authRouter.post('/login', async (req, res) => {
   if (!user || !verifyPassword(password || '', user.password_hash)) {
     return res.status(401).json({ detail: 'Invalid email or password' });
   }
-
-  await logUserAction(req, email, 'login');
 
   return res.json(issueTokenPair(user.id));
 });

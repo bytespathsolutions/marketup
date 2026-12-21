@@ -31,7 +31,7 @@ interface MarketplaceApi {
 
     // --- AI Content ---
     @POST("ai/generate")
-    suspend fun generateContent(@Body request: GenerateContentRequest): PostResponse
+    suspend fun generateContent(@Body request: GenerateContentRequest): Response<PostResponse>
 
     @GET("businesses/me/posts")
     suspend fun listPosts(@Query("status_filter") status: String? = null): List<PostResponse>

@@ -1,233 +1,492 @@
 package com.example.marketplace.ui.screens.home
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Notifications
-import androidx.compose.material.icons.filled.TrendingUp
-import androidx.compose.material3.*
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Cancel
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.EditNote
+import androidx.compose.material.icons.filled.FilterList
+import androidx.compose.material.icons.filled.HourglassTop
+import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.NotificationsNone
+import androidx.compose.material.icons.filled.Palette
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.TouchApp
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.ExposedDropdownMenuDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.VerticalDivider
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.marketplace.ui.theme.*
-
-import androidx.compose.foundation.clickable
-import androidx.compose.material.icons.automirrored.filled.ArrowForward
-import androidx.compose.material.icons.filled.*
-
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.layout.ContentScale
-import coil.compose.AsyncImage
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.marketplace.MarketplaceApplication
+import com.example.marketplace.data.models.BusinessResponse
+import com.example.marketplace.data.models.PostResponse
+import com.example.marketplace.ui.components.AbstractShapesArt
+import com.example.marketplace.ui.components.BrandSocialLogo
+import com.example.marketplace.ui.theme.AccentColor
+import com.example.marketplace.ui.theme.AccentColorLight
+import com.example.marketplace.ui.theme.BrandOrange
+import com.example.marketplace.ui.theme.MkPrimaryButton
+import com.example.marketplace.ui.theme.MkStatusChip
 import com.example.marketplace.ui.viewmodel.HomeViewModel
 
+
+// ============================================================
+// HOME SCREEN
+// ============================================================
+
 @Composable
-fun HomeScreen() {
+fun HomeScreen(
+    onAddBusinessData: () -> Unit,
+    onStartTour: () -> Unit,
+    onPostClick: (postId: String) -> Unit,
+    onNavigateToConnectedAccounts: () -> Unit,
+    onNavigateToNotifications: () -> Unit,
+    onStartupScreenReady: () -> Unit
+) {
+
     val context = LocalContext.current
+
     val app = context.applicationContext as MarketplaceApplication
+
     val viewModel: HomeViewModel = viewModel(
-        factory = HomeViewModel.Factory(app.businessRepository, app.postRepository)
+        factory = HomeViewModel.Factory(
+            app.businessRepository,
+            app.postRepository
+        )
     )
-    
+
     val uiState by viewModel.uiState.collectAsState()
+
+    var showAddAccountSheet by remember {
+        mutableStateOf(false)
+    }
+
+    // Notify when startup loading is completed.
+
+    LaunchedEffect(uiState) {
+        if (uiState != HomeViewModel.HomeUiState.Loading) {
+            withFrameNanos { }
+
+            onStartupScreenReady()
+        }
+    }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
-        topBar = {
-            HomeHeader(businessName = (uiState as? HomeViewModel.HomeUiState.Success)?.business?.businessName ?: "abcd")
-        }
     ) { padding ->
+
         when (val state = uiState) {
-            is HomeViewModel.HomeUiState.Loading -> {
-                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(color = BrandOrange)
-                }
-            }
-            is HomeViewModel.HomeUiState.Success -> {
-                LazyColumn(
+
+            // ------------------------------------------------
+            // LOADING
+            // ------------------------------------------------
+
+            HomeViewModel.HomeUiState.Loading -> {
+
+                Box(
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(padding),
-                    contentPadding = PaddingValues(horizontal = 24.dp, vertical = 16.dp),
-                    verticalArrangement = Arrangement.spacedBy(32.dp)
+
+                    contentAlignment = Alignment.Center
                 ) {
-                    item {
-                        AIInsightCard()
+
+                    CircularProgressIndicator(
+                        color = BrandOrange
+                    )
+                }
+            }
+
+            // ------------------------------------------------
+            // SUCCESS
+            // ------------------------------------------------
+
+            is HomeViewModel.HomeUiState.Success -> {
+
+                val listState = rememberLazyListState()
+                var isExpanded by remember { mutableStateOf(true) }
+
+                val shouldExpand by remember {
+                    derivedStateOf {
+                        if (listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 100) {
+                            false
+                        } else if (listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset < 20) {
+                            true
+                        } else {
+                            null
+                        }
                     }
-                    item {
-                        StatsRow()
-                    }
-                    item {
-                        ConnectedAccountsSection()
-                    }
-                    item {
-                        CampaignIdeasSection(posts = state.recentPosts)
+                }
+
+                LaunchedEffect(shouldExpand) {
+                    shouldExpand?.let { isExpanded = it }
+                }
+
+                Column(
+                    modifier = Modifier.fillMaxSize()
+                ) {
+                    // Integrated Top Position Header Banner
+                    HomeHeaderBanner(
+                        business = state.business,
+                        isExpanded = isExpanded,
+                        onToggleExpand = { isExpanded = !isExpanded },
+                        onNotificationsClick = onNavigateToNotifications
+                    )
+
+                    LazyColumn(
+                        state = listState,
+                        modifier = Modifier.fillMaxSize(),
+
+                        contentPadding = PaddingValues(
+                            start = 20.dp,
+                            end = 20.dp,
+                            top = 16.dp,
+                            bottom = 88.dp +
+                                    WindowInsets.navigationBars
+                                        .asPaddingValues()
+                                        .calculateBottomPadding()
+                        ),
+
+                        verticalArrangement = Arrangement.spacedBy(16.dp)
+                    ) {
+
+                        // BENTO GRID OVERVIEW & LIMITS
+                        item {
+                            HomeBentoOverviewSection(
+                                posts = state.recentPosts,
+                                business = state.business
+                            )
+                        }
+
+                        // CONNECTED ACCOUNTS & BUSINESS STATE
+
+                        item {
+
+                            val business = state.business
+
+                            if (business == null) {
+
+                                NoBusinessDataCard(
+                                    onAddBusinessData = onAddBusinessData
+                                )
+
+                            } else {
+
+                                ConnectedAccountsSection(
+                                    business = business,
+
+                                    onAddAccountClick = {
+                                        showAddAccountSheet = true
+                                    },
+                                    onViewAllClick = onNavigateToConnectedAccounts
+                                )
+                            }
+                        }
+
+                        // COMPACT WORKFLOW TOUR BAR
+
+                        item {
+
+                            WorkflowTourBanner(
+                                onStartTour = onStartTour
+                            )
+                        }
+
+                        // RECENT POSTS
+
+                        item {
+
+                            RecentPostsSection(
+                                posts = state.recentPosts,
+
+                                onPostClick = { postId ->
+
+                                    // Open the same detailed post
+                                    // screen using the selected ID.
+
+                                    onPostClick(postId)
+                                }
+                            )
+                        }
                     }
                 }
             }
+
+            // ------------------------------------------------
+            // ERROR
+            // ------------------------------------------------
+
             is HomeViewModel.HomeUiState.Error -> {
-                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text(state.message, color = Color.Red)
+
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(padding)
+                        .padding(24.dp),
+
+                    contentAlignment = Alignment.Center
+                ) {
+
+                    Text(
+                        state.message,
+                        color = MaterialTheme.colorScheme.error
+                    )
                 }
             }
         }
     }
+
+    // --------------------------------------------------------
+    // ADD CONNECTED ACCOUNT SHEET
+    // --------------------------------------------------------
+
+    if (showAddAccountSheet) {
+
+        AddConnectedAccountBottomSheet(
+
+            onDismiss = {
+                showAddAccountSheet = false
+            },
+
+            onSave = { platform, handle ->
+
+                viewModel.addSocialHandle(
+                    platform,
+                    handle
+                )
+            }
+        )
+    }
 }
 
+
+// ============================================================
+// COMPACT WORKFLOW TOUR BANNER
+// ============================================================
+
 @Composable
-fun HomeHeader(businessName: String) {
-    Row(
+private fun WorkflowTourBanner(
+    onStartTour: () -> Unit
+) {
+
+    Surface(
+        onClick = onStartTour,
+
         modifier = Modifier
             .fillMaxWidth()
-            .statusBarsPadding()
-            .padding(horizontal = 24.dp, vertical = 16.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
+            .height(46.dp),
+
+        shape = RoundedCornerShape(50),
+
+        color = MaterialTheme.colorScheme.surface,
+
+        border = BorderStroke(
+            0.5.dp,
+            BrandOrange
+        )
     ) {
-        Column {
-            Text(
-                "Hi hitesh",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Text(
-                businessName,
-                style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.Black
-            )
-        }
-        
-        Box {
+
+        Row(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 10.dp, vertical = 4.dp),
+
+            verticalAlignment = Alignment.CenterVertically,
+
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+
+            // ICON
+
             Surface(
                 shape = CircleShape,
-                color = MaterialTheme.colorScheme.surfaceVariant,
-                modifier = Modifier.size(48.dp)
+                color = BrandOrange,
+                modifier = Modifier.size(28.dp)
             ) {
-                Box(contentAlignment = Alignment.Center) {
+
+                Box(
+                    contentAlignment = Alignment.Center
+                ) {
+
                     Icon(
-                        Icons.Default.Notifications,
-                        contentDescription = null,
-                        modifier = Modifier.size(24.dp)
+                        imageVector = Icons.Default.TouchApp,
+                        contentDescription = "Workflow tour",
+
+                        tint = Color.White,
+
+                        modifier = Modifier.size(15.dp)
                     )
                 }
             }
-            // Orange dot
-            Box(
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(top = 4.dp, end = 4.dp)
-                    .size(12.dp)
-                    .clip(CircleShape)
-                    .background(Color.White)
-                    .padding(2.dp)
-                    .clip(CircleShape)
-                    .background(BrandOrange)
+
+            // ONE-LINE TITLE
+
+            Text(
+                text = "Post Generation Tour",
+
+                modifier = Modifier.weight(1f),
+
+                style = MaterialTheme.typography.titleSmall,
+
+                fontWeight = FontWeight.Bold,
+
+                fontSize = 13.sp,
+
+                maxLines = 1
             )
+
+            // START TOUR TEXT (NO FILLED PILL BUTTON)
+
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+
+                horizontalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+
+                Text(
+                    text = "Start Tour",
+
+                    color = BrandOrange,
+
+                    fontWeight = FontWeight.Bold,
+
+                    fontSize = 12.sp,
+
+                    maxLines = 1
+                )
+
+                Icon(
+                    imageVector = Icons.Default.ChevronRight,
+                    contentDescription = null,
+
+                    tint = BrandOrange,
+
+                    modifier = Modifier.size(16.dp)
+                )
+            }
         }
     }
 }
 
-@Composable
-fun ConnectedAccountsSection() {
-    Column {
-        Text(
-            "Connected accounts",
-            style = MaterialTheme.typography.headlineSmall,
-            fontWeight = FontWeight.Black
-        )
-        Text(
-            "Tap to connect / disconnect",
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        Spacer(modifier = Modifier.height(16.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            ConnectedAccountChip("Instagram", Color(0xFFE1306C))
-            ConnectedAccountChip("Facebook", Color(0xFF1877F2))
-        }
-    }
-}
+
+// ============================================================
+// NO BUSINESS DATA CARD
+// ============================================================
 
 @Composable
-fun AIInsightCard() {
+private fun NoBusinessDataCard(
+    onAddBusinessData: () -> Unit
+) {
+
     Surface(
+        onClick = onAddBusinessData,
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(32.dp),
-        color = BrandBlack
+        shape = RoundedCornerShape(24.dp),
+        color = MaterialTheme.colorScheme.surface
     ) {
         Column(
-            modifier = Modifier.padding(24.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            Modifier.padding(20.dp),
+
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            Surface(
-                shape = RoundedCornerShape(12.dp),
-                color = BrandOrange.copy(alpha = 0.2f)
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(6.dp)
-                            .clip(CircleShape)
-                            .background(BrandOrange)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        "AI INSIGHT",
-                        style = MaterialTheme.typography.labelLarge,
-                        color = BrandOrange,
-                        fontSize = 12.sp
-                    )
-                }
-            }
-            
-            Column {
-                Text(
-                    "Best time to post today",
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = Color.White.copy(alpha = 0.6f)
-                )
-                Text(
-                    "Mon 7pm",
-                    style = MaterialTheme.typography.displayLarge.copy(fontSize = 44.sp),
-                    color = Color.White,
-                    fontWeight = FontWeight.Black
-                )
-                Text(
-                    "on Instagram · engagement +34% vs average",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = Color.White.copy(alpha = 0.4f)
-                )
-            }
-            
-            Button(
-                onClick = { /* Generate */ },
+
+            Text(
+                "No business data available",
+
+                style = MaterialTheme.typography.titleMedium,
+
+                fontWeight = FontWeight.SemiBold
+            )
+
+            Text(
+                "There is no saved business profile to show. Add your business details to set up your workspace.",
+
+                style = MaterialTheme.typography.bodyMedium,
+
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+
+            MkPrimaryButton(
+                onClick = onAddBusinessData,
+
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(56.dp),
-                shape = RoundedCornerShape(28.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = Color.White,
-                    contentColor = BrandBlack
-                )
+                    .height(50.dp)
             ) {
+
                 Text(
-                    "Generate a post ✨",
-                    style = MaterialTheme.typography.titleLarge,
-                    fontSize = 18.sp,
+                    "Add business data to get started",
                     fontWeight = FontWeight.Bold
                 )
             }
@@ -235,180 +494,1119 @@ fun AIInsightCard() {
     }
 }
 
+
+// ============================================================
+// INTEGRATED TOP HEADER BANNER
+// ============================================================
+
 @Composable
-fun StatsRow() {
-    Row(
+private fun HomeHeaderBanner(
+    business: BusinessResponse?,
+    isExpanded: Boolean,
+    onToggleExpand: () -> Unit,
+    onNotificationsClick: () -> Unit
+) {
+    val cardBgColor = MaterialTheme.colorScheme.surface
+    val textColor = MaterialTheme.colorScheme.onSurface
+    val subTextColor = MaterialTheme.colorScheme.onSurfaceVariant
+    val labelColor = MaterialTheme.colorScheme.onSurfaceVariant
+    val iconTint = MaterialTheme.colorScheme.onSurface
+
+    Surface(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(16.dp)
+        shape = RoundedCornerShape(bottomStart = 32.dp, bottomEnd = 32.dp),
+        color = cardBgColor,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
     ) {
-        StatCard(
-            label = "Reach",
-            value = "40,800",
-            trend = "↑ 34%",
-            modifier = Modifier.weight(1f)
+        Box(modifier = Modifier.fillMaxWidth()) {
+            AbstractShapesArt(
+                modifier = Modifier
+                    .matchParentSize()
+                    .alpha(0.35f)
+            )
+
+            Column(
+                modifier = Modifier
+                    .statusBarsPadding()
+                    .padding(start = 22.dp, end = 22.dp, top = 10.dp, bottom = 6.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                // Workspace Label & Title & Actions Row
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            "YOUR WORKSPACE",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = labelColor,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            business?.businessName ?: "Overview",
+                            style = MaterialTheme.typography.headlineMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = textColor,
+                            maxLines = 1
+                        )
+                    }
+
+                    // Bell Icon
+                    Surface(
+                        onClick = onNotificationsClick,
+                        shape = CircleShape,
+                        color = AccentColor.copy(alpha = 0.15f),
+                        modifier = Modifier.size(40.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                Icons.Default.NotificationsNone,
+                                contentDescription = "Notifications",
+                                tint = iconTint,
+                                modifier = Modifier.size(22.dp)
+                            )
+                        }
+                    }
+                }
+
+                // Collapsible Section (Sector, Description, City)
+                AnimatedVisibility(
+                    visible = isExpanded && business != null,
+                    enter = expandVertically(
+                        animationSpec = spring(
+                            stiffness = Spring.StiffnessMediumLow,
+                            dampingRatio = Spring.DampingRatioNoBouncy
+                        )
+                    ) + fadeIn(animationSpec = tween(220, easing = FastOutSlowInEasing)),
+                    exit = shrinkVertically(
+                        animationSpec = spring(
+                            stiffness = Spring.StiffnessMediumLow,
+                            dampingRatio = Spring.DampingRatioNoBouncy
+                        )
+                    ) + fadeOut(animationSpec = tween(180, easing = FastOutSlowInEasing))
+                ) {
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(14.dp)
+                    ) {
+                        if (business != null) {
+                            // Sector Tag
+                            Text(
+                                listOfNotNull(
+                                    business.sector,
+                                    business.subSector?.takeIf(String::isNotBlank)
+                                ).joinToString("  ·  "),
+                                style = MaterialTheme.typography.labelLarge,
+                                color = subTextColor
+                            )
+
+                            // Description text
+                            Text(
+                                business.description?.takeIf(String::isNotBlank)
+                                    ?: "Your business profile is active and ready.",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = textColor,
+                                fontWeight = FontWeight.Medium,
+                                lineHeight = 24.sp,
+                                maxLines = 2
+                            )
+
+                            // City location tag
+                            business.city?.takeIf(String::isNotBlank)?.let { city ->
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(
+                                        Icons.Default.LocationOn,
+                                        contentDescription = null,
+                                        tint = AccentColor,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Spacer(Modifier.width(5.dp))
+                                    Text(
+                                        city,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = subTextColor
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Bottom Edge Center Minimal Handle Dash
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable(
+                            onClick = onToggleExpand,
+                            indication = null,
+                            interactionSource = remember { MutableInteractionSource() }
+                        )
+                        .padding(top = 4.dp, bottom = 2.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .width(36.dp)
+                            .height(4.dp)
+                            .clip(RoundedCornerShape(50))
+                            .background(textColor.copy(alpha = 0.25f))
+                    )
+                }
+            }
+        }
+    }
+}
+
+
+// ============================================================
+// BENTO GRID OVERVIEW & LIMITS SECTION
+// ============================================================
+
+@Composable
+private fun BentoStatusTile(
+    label: String,
+    count: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    tint: Color,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier.padding(horizontal = 8.dp, vertical = 12.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(3.dp)
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = label,
+            tint = tint,
+            modifier = Modifier.size(16.dp)
         )
-        StatCard(
-            label = "Engagement",
-            value = "4,800",
-            trend = "↑ 12%",
-            modifier = Modifier.weight(1f)
+        Text(
+            text = count,
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold,
+            color = tint
+        )
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            fontSize = 11.sp
         )
     }
 }
 
 @Composable
-fun StatCard(label: String, value: String, trend: String, modifier: Modifier = Modifier) {
+private fun BentoQuotaTile(
+    title: String,
+    total: Int,
+    used: Int,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    accentColor: Color,
+    modifier: Modifier = Modifier
+) {
+    val safeTotal = total.coerceAtLeast(1)
+    val usage = (used.toFloat() / safeTotal).coerceIn(0f, 1f)
+    val usagePercentage = (usage * 100).toInt()
+
     Surface(
         modifier = modifier,
-        shape = RoundedCornerShape(24.dp),
-        color = MaterialTheme.colorScheme.surface,
-        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.surfaceVariant)
+        shape = RoundedCornerShape(18.dp),
+        color = MaterialTheme.colorScheme.surface
     ) {
-        Column(modifier = Modifier.padding(20.dp)) {
-            Text(
-                label,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                fontWeight = FontWeight.Bold
-            )
-            Text(
-                value,
-                style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.Black
-            )
-            Text(
-                trend,
-                style = MaterialTheme.typography.labelLarge,
-                color = Success,
-                fontWeight = FontWeight.ExtraBold
-            )
-        }
-    }
-}
-
-@Composable
-fun ConnectedAccountChip(name: String, color: Color) {
-    Surface(
-        shape = RoundedCornerShape(24.dp),
-        color = Color.White,
-        border = androidx.compose.foundation.BorderStroke(1.dp, Grey200),
-        onClick = { }
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically
+        Column(
+            modifier = Modifier.padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Icon(
-                if (name == "Instagram") Icons.Default.CameraAlt else Icons.Default.Facebook,
-                contentDescription = null,
-                tint = color,
-                modifier = Modifier.size(20.dp)
-            )
-            Spacer(modifier = Modifier.width(8.dp))
-            Text(name, fontWeight = FontWeight.Bold)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Surface(
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.surfaceVariant,
+                    modifier = Modifier.size(34.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = icon,
+                            contentDescription = title,
+                            tint = accentColor,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
+                Text(
+                    text = "$usagePercentage% used",
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+            }
+
+            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    text = "$used of $total quota",
+                    style = MaterialTheme.typography.bodySmall,
+                    fontSize = 11.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(5.dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(MaterialTheme.colorScheme.surfaceVariant)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth(usage.coerceIn(0f, 1f))
+                        .height(5.dp)
+                        .clip(RoundedCornerShape(50))
+                        .background(accentColor)
+                )
+            }
         }
     }
 }
 
 @Composable
-fun CampaignIdeasSection(posts: List<com.example.marketplace.data.models.PostResponse>) {
-    Column {
+private fun HomeBentoOverviewSection(
+    posts: List<PostResponse>,
+    business: BusinessResponse?
+) {
+    val totalPosts = posts.size
+    val pendingCount = posts.count { it.status.equals("pending", ignoreCase = true) }
+    val approvedCount = posts.count { it.status.equals("approved", ignoreCase = true) || it.status.equals("scheduled", ignoreCase = true) }
+    val rejectedCount = posts.count { it.status.equals("rejected", ignoreCase = true) }
+    val connectedChannelsCount = business?.socialHandles?.count { it.value.isNotBlank() } ?: 0
+
+    // Monthly Quota & Usage
+    val totalImageQuota = 15
+    val imagedPostsCount = posts.count { !it.generatedImage.isNullOrBlank() }
+    val totalWrittenQuota = 50
+    Column(
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                "AI Campaign Ideas",
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.Black
+                text = "Overview & Limits",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold
             )
-            Icon(Icons.Default.AutoAwesome, contentDescription = null, tint = BrandOrange)
-        }
-        
-        Spacer(modifier = Modifier.height(16.dp))
-        
-        Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            if (posts.isEmpty()) {
-                CampaignIdeaCard(
-                    tag = "Festival",
-                    title = "Diwali Dhamaka Sale",
-                    description = "Festive discounts up to 50% off with gift hampers on purchases above ₹2000. Limited period offer."
+            Surface(
+                shape = RoundedCornerShape(50),
+                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)
+            ) {
+                Text(
+                    text = "$totalPosts total posts",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                    fontWeight = FontWeight.SemiBold
                 )
-            } else {
-                posts.forEach { post ->
-                    CampaignIdeaCard(
-                        tag = post.occasion ?: "General",
-                        title = if (post.caption.length > 40) post.caption.take(40) + "..." else post.caption,
-                        description = post.caption,
-                        imageUrl = post.generatedImage
+            }
+        }
+
+        // Row 1: Status tiles in a single outlined surface, separated by thin dividers
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(16.dp),
+            color = Color.Transparent
+        ) {
+            Row(modifier = Modifier.fillMaxWidth()) {
+                BentoStatusTile(
+                    label = "Approved",
+                    count = approvedCount.toString(),
+                    icon = Icons.Default.CheckCircle,
+                    tint = Color(0xFF16834A),
+                    modifier = Modifier.weight(1f)
+                )
+                VerticalDivider(
+                    modifier = Modifier
+                        .height(56.dp)
+                        .align(Alignment.CenterVertically),
+                    thickness = 0.8.dp,
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                )
+                BentoStatusTile(
+                    label = "Pending",
+                    count = pendingCount.toString(),
+                    icon = Icons.Default.HourglassTop,
+                    tint = if (pendingCount > 0) Color(0xFFE0A21A) else MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1f)
+                )
+                VerticalDivider(
+                    modifier = Modifier
+                        .height(56.dp)
+                        .align(Alignment.CenterVertically),
+                    thickness = 0.8.dp,
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                )
+                BentoStatusTile(
+                    label = "Rejected",
+                    count = rejectedCount.toString(),
+                    icon = Icons.Default.Cancel,
+                    tint = if (rejectedCount > 0) Color(0xFFC62828) else MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1f)
+                )
+                VerticalDivider(
+                    modifier = Modifier
+                        .height(56.dp)
+                        .align(Alignment.CenterVertically),
+                    thickness = 0.8.dp,
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                )
+                BentoStatusTile(
+                    label = "Channels",
+                    count = connectedChannelsCount.toString(),
+                    icon = Icons.Default.Share,
+                    tint = AccentColor,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+        }
+
+        // Row 2: Bento Limit / Quota Tiles (Imaged Posts Remaining & Written Content Remaining) - Borderless
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            BentoQuotaTile(
+                title = "Imaged Posts",
+                total = totalImageQuota,
+                used = imagedPostsCount,
+                icon = Icons.Default.Palette,
+                accentColor = AccentColor,
+                modifier = Modifier.weight(1f)
+            )
+
+            BentoQuotaTile(
+                title = "Written Content",
+                total = totalWrittenQuota,
+                used = totalPosts,
+                icon = Icons.Default.EditNote,
+                accentColor = AccentColor,
+                modifier = Modifier.weight(1f)
+            )
+        }
+    }
+}
+
+
+// ============================================================
+// CONNECTED ACCOUNTS SECTION
+// ============================================================
+
+@Composable
+private fun ConnectedAccountsSection(
+    business: BusinessResponse,
+    onAddAccountClick: () -> Unit,
+    onViewAllClick: () -> Unit = {}
+) {
+    val accounts = business.socialHandles.filterValues {
+        it.isNotBlank()
+    }
+
+    Column(
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                "Connected accounts",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold
+            )
+
+            Surface(
+                onClick = onViewAllClick,
+                shape = RoundedCornerShape(50),
+                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+            ) {
+                Row(
+                    modifier = Modifier.padding(
+                        horizontal = 10.dp,
+                        vertical = 5.dp
+                    ),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(3.dp)
+                ) {
+                    Text(
+                        "View all",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = AccentColor,
+                        fontWeight = FontWeight.SemiBold
                     )
+                    Icon(
+                        Icons.Default.ChevronRight,
+                        contentDescription = "View all connected accounts",
+                        tint = AccentColor,
+                        modifier = Modifier.size(16.dp)
+                    )
+                }
+            }
+        }
+
+        if (accounts.isEmpty()) {
+            Surface(
+                onClick = onAddAccountClick,
+                shape = RoundedCornerShape(18.dp),
+                color = MaterialTheme.colorScheme.surface,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier.padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Surface(
+                        shape = CircleShape,
+                        color = AccentColor.copy(alpha = 0.12f),
+                        modifier = Modifier.size(38.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                Icons.Default.Add,
+                                contentDescription = "Connect accounts",
+                                tint = AccentColor,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                    }
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            "Connect Social Accounts",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            "Link Instagram, Facebook or LinkedIn to publish directly",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+        } else {
+            Row(
+                modifier = Modifier.horizontalScroll(
+                    rememberScrollState()
+                ),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                accounts.forEach { (platform, handle) ->
+                    Surface(
+                        shape = RoundedCornerShape(18.dp),
+                        color = MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(
+                            1.dp,
+                            MaterialTheme.colorScheme.outlineVariant
+                        )
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(
+                                horizontal = 14.dp,
+                                vertical = 10.dp
+                            ),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            BrandSocialLogo(
+                                platform = platform
+                            )
+
+                            Column {
+                                Text(
+                                    platform.replaceFirstChar(Char::uppercase),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+
+                                Text(
+                                    handle,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // ADD CUSTOM APP TILE
+                Surface(
+                    onClick = onAddAccountClick,
+                    shape = RoundedCornerShape(18.dp),
+                    color = AccentColor.copy(alpha = 0.10f),
+                    border = BorderStroke(
+                        1.5.dp,
+                        AccentColor.copy(alpha = 0.6f)
+                    )
+                ) {
+                    Row(
+                        modifier = Modifier.padding(
+                            horizontal = 14.dp,
+                            vertical = 10.dp
+                        ),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Surface(
+                            shape = CircleShape,
+                            color = AccentColor,
+                            modifier = Modifier.size(26.dp)
+                        ) {
+                            Box(
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    Icons.Default.Add,
+                                    contentDescription = "Add app",
+                                    tint = Color.White,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            }
+                        }
+
+                        Text(
+                            "Add Channel",
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = AccentColor
+                        )
+                    }
                 }
             }
         }
     }
 }
 
+
+// ============================================================
+// ADD CONNECTED ACCOUNT BOTTOM SHEET
+// ============================================================
+
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun CampaignIdeaCard(tag: String, title: String, description: String, imageUrl: String? = null) {
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(32.dp),
-        color = Color.White,
-        border = androidx.compose.foundation.BorderStroke(1.dp, Grey100)
-    ) {
-        Column(modifier = Modifier.padding(24.dp)) {
-            Surface(
-                shape = RoundedCornerShape(12.dp),
-                color = BrandOrange.copy(alpha = 0.1f)
+private fun AddConnectedAccountBottomSheet(
+    onDismiss: () -> Unit,
+    onSave: (platform: String, handle: String) -> Unit
+) {
+
+    var expandedDropdown by remember {
+        mutableStateOf(false)
+    }
+
+    var selectedPlatform by remember {
+        mutableStateOf("Instagram")
+    }
+
+    var customPlatform by remember {
+        mutableStateOf("")
+    }
+
+    var handleText by remember {
+        mutableStateOf("")
+    }
+
+    val presetPlatforms = listOf(
+        "Instagram",
+        "Facebook",
+        "Twitter / X",
+        "LinkedIn",
+        "WhatsApp",
+        "YouTube",
+        "Pinterest",
+        "TikTok",
+        "Custom App"
+    )
+
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(
+        skipPartiallyExpanded = true
+    ), shape = RoundedCornerShape(
+        topStart = 28.dp,
+        topEnd = 28.dp
+    ), containerColor = MaterialTheme.colorScheme.surface) {
+
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .imePadding()
+                .verticalScroll(rememberScrollState())
+                .padding(
+                    horizontal = 24.dp,
+                    vertical = 20.dp
+                ),
+
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+
+            // HEADER
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+
+                horizontalArrangement = Arrangement.SpaceBetween,
+
+                verticalAlignment = Alignment.CenterVertically
             ) {
+
                 Text(
-                    tag,
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = BrandOrange,
+                    "Add Connected App",
+
+                    style = MaterialTheme.typography.titleLarge,
+
                     fontWeight = FontWeight.Bold
                 )
+
+                Surface(
+                    shape = CircleShape,
+
+                    color = MaterialTheme.colorScheme.surfaceVariant,
+
+                    modifier = Modifier.size(36.dp),
+
+                    onClick = onDismiss
+                ) {
+
+                    Box(
+                        contentAlignment = Alignment.Center
+                    ) {
+
+                        Icon(
+                            Icons.Default.Close,
+
+                            contentDescription = "Close",
+
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
             }
-            Spacer(modifier = Modifier.height(16.dp))
-            if (!imageUrl.isNullOrBlank()) {
-                AsyncImage(
-                    model = imageUrl,
-                    contentDescription = null,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(200.dp)
-                        .clip(RoundedCornerShape(16.dp)),
-                    contentScale = ContentScale.Crop
-                )
-                Spacer(modifier = Modifier.height(16.dp))
-            }
-            Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black)
-            Spacer(modifier = Modifier.height(8.dp))
+
             Text(
-                description,
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                lineHeight = 22.sp
+                "Select a platform from the dropdown or enter a custom app name to connect to your workspace.",
+
+                style = MaterialTheme.typography.bodySmall,
+
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-            Spacer(modifier = Modifier.height(20.dp))
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.clickable { }
+
+            Text(
+                "SELECT PLATFORM",
+
+                style = MaterialTheme.typography.labelMedium,
+
+                fontWeight = FontWeight.Bold
+            )
+
+            // PLATFORM DROPDOWN
+
+            ExposedDropdownMenuBox(
+                expanded = expandedDropdown,
+
+                onExpandedChange = {
+                    expandedDropdown = !expandedDropdown
+                }
             ) {
+
+                OutlinedTextField(
+                    value = selectedPlatform,
+
+                    onValueChange = {},
+
+                    readOnly = true,
+
+                    label = {
+                        Text("App Platform")
+                    },
+
+                    trailingIcon = {
+                        ExposedDropdownMenuDefaults.TrailingIcon(
+                            expanded = expandedDropdown
+                        )
+                    },
+
+                    colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(
+                        focusedBorderColor = BrandOrange,
+
+                        unfocusedBorderColor = MaterialTheme.colorScheme.outline
+                    ),
+
+                    modifier = Modifier
+                        .menuAnchor()
+                        .fillMaxWidth(),
+
+                    shape = RoundedCornerShape(14.dp)
+                )
+
+                ExposedDropdownMenu(
+                    expanded = expandedDropdown,
+
+                    onDismissRequest = {
+                        expandedDropdown = false
+                    }
+                ) {
+
+                    presetPlatforms.forEach { platform ->
+
+                        DropdownMenuItem(
+                            text = {
+                                Text(
+                                    platform,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            },
+
+                            onClick = {
+
+                                selectedPlatform = platform
+
+                                expandedDropdown = false
+                            }
+                        )
+                    }
+                }
+            }
+
+            // CUSTOM PLATFORM INPUT
+
+            if (selectedPlatform == "Custom App") {
+
+                OutlinedTextField(
+                    value = customPlatform,
+
+                    onValueChange = {
+                        customPlatform = it
+                    },
+
+                    label = {
+                        Text("Custom App Name")
+                    },
+
+                    placeholder = {
+                        Text("e.g. TikTok, Threads, Website")
+                    },
+
+                    singleLine = true,
+
+                    modifier = Modifier.fillMaxWidth(),
+
+                    shape = RoundedCornerShape(14.dp),
+
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = BrandOrange
+                    )
+                )
+            }
+
+            // HANDLE INPUT
+
+            OutlinedTextField(
+                value = handleText,
+
+                onValueChange = {
+                    handleText = it
+                },
+
+                label = {
+                    Text("Handle or Link")
+                },
+
+                placeholder = {
+                    Text("e.g. @mybusiness or https://...")
+                },
+
+                singleLine = true,
+
+                modifier = Modifier.fillMaxWidth(),
+
+                shape = RoundedCornerShape(14.dp),
+
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = BrandOrange
+                )
+            )
+
+            Spacer(Modifier.height(8.dp))
+
+            // SAVE CONNECTION
+
+            val canSave = handleText.isNotBlank() &&
+                    (selectedPlatform != "Custom App" || customPlatform.isNotBlank())
+
+            MkPrimaryButton(
+                enabled = canSave,
+                onClick = {
+                    val finalPlatform = if (selectedPlatform == "Custom App") {
+                        customPlatform.trim()
+                    } else {
+                        selectedPlatform
+                    }
+                    val finalHandle = handleText.trim()
+
+                    if (finalPlatform.isNotBlank() && finalHandle.isNotBlank()) {
+                        onSave(finalPlatform, finalHandle)
+                        onDismiss()
+                    }
+                },
+
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(52.dp)
+            ) {
+
                 Text(
-                    "Launch campaign",
-                    color = BrandOrange,
+                    "Save Connection",
+
                     fontWeight = FontWeight.Bold,
-                    style = MaterialTheme.typography.bodyLarge
+
+                    fontSize = 15.sp
                 )
-                Spacer(modifier = Modifier.width(8.dp))
-                Icon(
-                    Icons.AutoMirrored.Filled.ArrowForward,
-                    contentDescription = null,
-                    tint = BrandOrange,
-                    modifier = Modifier.size(16.dp)
-                )
+            }
+        }
+    }
+}
+
+
+
+// ============================================================
+// RECENT POSTS SECTION
+// ============================================================
+
+@Composable
+private fun RecentPostsSection(
+    posts: List<PostResponse>,
+    onPostClick: (postId: String) -> Unit
+) {
+    var selectedFilter by remember { mutableStateOf("All") }
+    var showFilterMenu by remember { mutableStateOf(false) }
+
+    val filterOptions = listOf("All", "Pending", "Approved", "Rejected")
+
+    val filteredPosts = remember(posts, selectedFilter) {
+        posts.filter { post ->
+            when (selectedFilter) {
+                "All" -> true
+                "Approved" -> post.status.equals("approved", ignoreCase = true) || post.status.equals("scheduled", ignoreCase = true)
+                else -> post.status.equals(selectedFilter, ignoreCase = true)
+            }
+        }.take(5)
+    }
+
+    Column(
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+
+        // SECTION HEADER
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+
+            Text(
+                "Recent content",
+
+                style = MaterialTheme.typography.titleLarge,
+
+                fontWeight = FontWeight.Bold,
+
+                modifier = Modifier.weight(1f)
+            )
+
+            // FILTER ICON BUTTON & DROPDOWN MENU
+
+            Box {
+                Surface(
+                    onClick = { showFilterMenu = !showFilterMenu },
+                    shape = RoundedCornerShape(50),
+                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.FilterList,
+                            contentDescription = "Filter content",
+                            tint = AccentColor,
+                            modifier = Modifier.size(18.dp)
+                        )
+
+                        Text(
+                            text = selectedFilter,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = AccentColor,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                }
+
+                DropdownMenu(
+                    expanded = showFilterMenu,
+                    onDismissRequest = { showFilterMenu = false }
+                ) {
+                    filterOptions.forEach { option ->
+                        DropdownMenuItem(
+                            text = {
+                                Text(
+                                    text = option,
+                                    fontWeight = if (option == selectedFilter) FontWeight.Bold else FontWeight.Normal,
+                                    color = if (option == selectedFilter) AccentColor else MaterialTheme.colorScheme.onSurface
+                                )
+                            },
+                            onClick = {
+                                selectedFilter = option
+                                showFilterMenu = false
+                            }
+                        )
+                    }
+                }
+            }
+        }
+
+        // EMPTY STATE
+        if (posts.isEmpty()) {
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(18.dp),
+                color = MaterialTheme.colorScheme.surface,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+            ) {
+                Column(
+                    modifier = Modifier.padding(20.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text(
+                        "No posts yet",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        "Generated posts will be saved on this device and appear here.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        } else if (filteredPosts.isEmpty()) {
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(18.dp),
+                color = MaterialTheme.colorScheme.surface,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+            ) {
+                Column(
+                    modifier = Modifier.padding(20.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text(
+                        "No $selectedFilter content",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        "No posts match the selected \"$selectedFilter\" filter status.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        } else {
+            // RECENT POST CARDS (MAX 5)
+            filteredPosts.forEach { post ->
+                Surface(
+                    onClick = { onPostClick(post.id) },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(18.dp),
+                    color = MaterialTheme.colorScheme.surface,
+                    border = BorderStroke(
+                        1.dp,
+                        MaterialTheme.colorScheme.outlineVariant
+                    )
+                ) {
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        // Title -> Status Hierarchy
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = post.occasion?.takeIf { it.isNotBlank() } ?: "Social Post",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .padding(end = 8.dp),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+
+                            MkStatusChip(status = post.status)
+                        }
+
+                        // Preview / Caption snippet
+                        Text(
+                            text = post.caption,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            lineHeight = 20.sp
+                        )
+
+                        // Action affordance row
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            Text(
+                                text = "View details",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = AccentColor,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Icon(
+                                imageVector = Icons.Default.ChevronRight,
+                                contentDescription = null,
+                                tint = AccentColor,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        }
+                    }
+                }
             }
         }
     }

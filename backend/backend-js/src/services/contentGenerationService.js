@@ -213,12 +213,12 @@ You ALWAYS respond with ONLY a single valid JSON object, matching exactly:
 }
 
 class AnthropicProvider {
-  async generate(business, options = {}) {
-    if (!config.anthropicApiKey) {
+  async generate(business, options = {}, apiKey = config.apiKey) {
+    if (!apiKey) {
       throw new Error('ANTHROPIC_NOT_CONFIGURED');
     }
 
-    const client = new Anthropic({ apiKey: config.anthropicApiKey });
+    const client = new Anthropic({ apiKey });
     const { occasion, tone = 'Professional', postType = 'Promotional Post', goal = 'Sales' } = options;
 
     const systemPrompt = `You are an expert AI social media copywriter. Write highly engaging social media copy.
@@ -285,32 +285,36 @@ You ALWAYS respond with ONLY a single valid JSON object, matching exactly:
 
 class ContentGenerationService {
   constructor() {
-    this.presetProvider = new PresetProvider();
     this.openAiProvider = new OpenAIProvider();
     this.anthropicProvider = new AnthropicProvider();
   }
 
-  async generatePostContent(business, options = {}) {
+  async generatePostContent(business, options = {}, apiKey) {
     const hasOpenAiKey = Boolean(config.openaiApiKey && !config.openaiApiKey.includes('your-key-here'));
-    const hasAnthropicKey = Boolean(config.anthropicApiKey && !config.anthropicApiKey.includes('your-key-here'));
+    const hasAnthropicKey = Boolean(config.apiKey && !config.apiKey.includes('your-key-here'));
 
-    if (hasOpenAiKey) {
-      try {
-        return await this.openAiProvider.generate(business, options);
-      } catch (err) {
-        console.warn('OpenAI generation failed, falling back:', err.message);
-      }
+    const provider = apiKey
+      ? ['Anthropic', this.anthropicProvider, apiKey]
+      : hasOpenAiKey
+      ? ['OpenAI', this.openAiProvider]
+      : hasAnthropicKey
+        ? ['Anthropic', this.anthropicProvider, config.apiKey]
+        : null;
+    if (!provider) throw new Error('AI_NOT_CONFIGURED');
+
+    const [providerName, service, providerApiKey] = provider;
+    console.info(`${providerName} content generation request started`);
+    try {
+      const result = await service.generate(business, options, providerApiKey);
+      console.info(`${providerName} content generation succeeded`);
+      return result;
+    } catch (error) {
+      const status = Number.isInteger(error.status) ? error.status : 'unavailable';
+      console.error(
+        `${providerName} content generation failed (http_status=${status} error=${error.name || 'Error'})`,
+      );
+      throw error;
     }
-
-    if (hasAnthropicKey) {
-      try {
-        return await this.anthropicProvider.generate(business, options);
-      } catch (err) {
-        console.warn('Anthropic generation failed, falling back to preset:', err.message);
-      }
-    }
-
-    return await this.presetProvider.generate(business, options);
   }
 }
 

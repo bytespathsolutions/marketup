@@ -1,185 +1,265 @@
 package com.example.marketplace.ui.screens.profile
-
+import com.example.marketplace.ui.theme.MkPrimaryButton
+import com.example.marketplace.ui.theme.MkSecondaryButton
+import com.example.marketplace.ui.theme.MkOutlinedButton
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material.icons.filled.Business
+import androidx.compose.material.icons.filled.HelpOutline
+import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.Logout
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import coil.compose.AsyncImage
-import com.example.marketplace.ui.theme.*
+import androidx.compose.ui.platform.LocalConfiguration
+import com.example.marketplace.data.models.BusinessResponse
+import com.example.marketplace.data.repository.BusinessRepository
+import com.example.marketplace.ui.components.AbstractShapesArt
+import com.example.marketplace.ui.theme.BrandOrange
 
 @Composable
-fun ProfileScreen(onSignOut: () -> Unit) {
+fun ProfileScreen(
+    businessRepository: BusinessRepository,
+    onSignOut: () -> Unit,
+    onSetupProfile: () -> Unit,
+    onEditProfile: () -> Unit,
+    onOpenSettings: () -> Unit = {},
+    onAddBusinessData: () -> Unit = onSetupProfile,
+    onStartTour: () -> Unit = {},
+    onStartupScreenReady: () -> Unit = {}
+) {
+    val businessResult by produceState<Result<BusinessResponse?>?>(null, businessRepository) {
+        value = businessRepository.getLocalBusinessProfile()
+    }
+
+    val result = businessResult
+    var showSignOutConfirmation by remember { mutableStateOf(false) }
+
+    LaunchedEffect(result) {
+        if (result != null) {
+            withFrameNanos { }
+            onStartupScreenReady()
+        }
+    }
+
+    if (showSignOutConfirmation) {
+        SignOutConfirmationBottomSheet(
+            onDismiss = { showSignOutConfirmation = false },
+            onConfirmSignOut = {
+                showSignOutConfirmation = false
+                onSignOut()
+            }
+        )
+    }
+
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background
     ) { padding ->
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding),
-            contentPadding = PaddingValues(bottom = 120.dp)
-        ) {
-            item {
-                ProfileHeader()
+        when {
+            result == null -> {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(padding),
+                    contentAlignment = Alignment.Center
+                ) {
+                    CircularProgressIndicator(color = BrandOrange)
+                }
             }
-            item {
-                BrandKitCard()
+
+            result.isFailure -> {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(padding)
+                        .statusBarsPadding()
+                        .padding(24.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        result.exceptionOrNull()?.message
+                            ?: "Business profile is unavailable",
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
             }
-            item {
-                SubscriptionCard()
-            }
-            item {
-                SettingsSection()
-            }
-            item {
-                SignOutButton(onSignOut = onSignOut)
-            }
-            item {
-                VersionInfo()
+
+            else -> {
+                val business = result.getOrNull()
+
+                if (
+                    business == null ||
+                    business.businessName.isBlank() ||
+                    business.sector.isBlank()
+                ) {
+                    EmptyBusinessProfile(
+                        onSignOut = { showSignOutConfirmation = true },
+                        onAddBusinessData = onAddBusinessData,
+                        onOpenSettings = onOpenSettings,
+                        onStartTour = onStartTour
+                    )
+                } else {
+                    ProfileContent(
+                        business = business,
+                        onSignOut = { showSignOutConfirmation = true },
+                        onEditProfile = onEditProfile,
+                        onOpenSettings = onOpenSettings,
+                        onStartTour = onStartTour
+                    )
+                }
             }
         }
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ProfileHeader() {
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(280.dp)
+private fun SignOutConfirmationBottomSheet(
+    onDismiss: () -> Unit,
+    onConfirmSignOut: () -> Unit
+) {
+    val sheetState = rememberModalBottomSheetState(
+        skipPartiallyExpanded = true
+    )
+
+    val screenHeight = LocalConfiguration.current.screenHeightDp.dp
+    val sheetHeight = (screenHeight * 0.25f).coerceAtLeast(180.dp)
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = MaterialTheme.colorScheme.surface,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        shape = RoundedCornerShape(
+            topStart = 28.dp,
+            topEnd = 28.dp
+        ),
+        dragHandle = {
+            Surface(
+                modifier = Modifier
+                    .padding(top = 12.dp, bottom = 8.dp)
+                    .width(38.dp)
+                    .height(4.dp),
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f)
+            ) {}
+        },
+        scrimColor = Color.Black.copy(alpha = 0.45f)
     ) {
-        // Gradient background similar to Image 14
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(
-                    Brush.linearGradient(
-                        colors = listOf(Color(0xFFE49333), Color(0xFF6B4226))
-                    )
-                )
-        )
-        
         Column(
             modifier = Modifier
-                .fillMaxSize()
-                .padding(24.dp),
-            verticalArrangement = Arrangement.Bottom
+                .fillMaxWidth()
+                .height(sheetHeight - 32.dp)
+                .padding(horizontal = 24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.SpaceBetween
         ) {
-            Surface(
-                shape = CircleShape,
-                color = BrandOrange,
-                modifier = Modifier.size(80.dp)
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Text("A", color = Color.White, style = MaterialTheme.typography.displayLarge, fontSize = 40.sp)
-                }
+                Text(
+                    "Sign out?",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold
+                )
+
+                Text(
+                    "Are you sure you want to sign out of your account?",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
-            Spacer(modifier = Modifier.height(16.dp))
-            Text(
-                "abcd",
-                style = MaterialTheme.typography.headlineLarge,
-                color = Color.White,
-                fontWeight = FontWeight.Black
-            )
-            Text(
-                "Retail · Add location",
-                style = MaterialTheme.typography.bodyLarge,
-                color = Color.White.copy(alpha = 0.8f)
-            )
-            Spacer(modifier = Modifier.height(16.dp))
-            Surface(
-                shape = RoundedCornerShape(12.dp),
-                color = Color.White.copy(alpha = 0.2f),
-                onClick = { /* Edit */ }
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                MkSecondaryButton(
+                    onClick = onDismiss,
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(50.dp)
                 ) {
-                    Icon(Icons.Default.Edit, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text("Edit business", color = Color.White, fontWeight = FontWeight.Bold)
+                    Text(
+                        "Cancel",
+                        fontWeight = FontWeight.SemiBold
+                    )
                 }
-            }
-        }
-    }
-}
 
-@Composable
-fun BrandKitCard() {
-    Column(modifier = Modifier.padding(24.dp)) {
-        Text("BRAND KIT", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Spacer(modifier = Modifier.height(12.dp))
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(32.dp),
-            color = MaterialTheme.colorScheme.surface,
-            border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.surfaceVariant)
-        ) {
-            Column(modifier = Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
-                BrandKitItem("Tone of voice", "Professional & Friendly")
-                HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Primary color", modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Box(modifier = Modifier.size(24.dp).clip(CircleShape).background(BrandOrange))
-                }
-                HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
-                BrandKitItem("Font", "Manrope · Outfit")
-            }
-        }
-    }
-}
-
-@Composable
-fun BrandKitItem(label: String, value: String) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(label, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(value, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black)
-    }
-}
-
-@Composable
-fun SubscriptionCard() {
-    Column(modifier = Modifier.padding(horizontal = 24.dp)) {
-        Text("SUBSCRIPTION", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Spacer(modifier = Modifier.height(12.dp))
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(32.dp),
-            color = BrandOrange
-        ) {
-            Column(modifier = Modifier.padding(24.dp)) {
-                Row(verticalAlignment = Alignment.Top) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text("Growth Plan", style = MaterialTheme.typography.headlineSmall, color = Color.White, fontWeight = FontWeight.Black)
-                        Text("Unlimited AI posts · ₹1,499/mo", style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.8f))
-                    }
-                    Icon(Icons.Default.Star, contentDescription = null, tint = Color.White, modifier = Modifier.size(32.dp))
-                }
-                Spacer(modifier = Modifier.height(24.dp))
-                Button(
-                    onClick = { /* Upgrade */ },
-                    colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = BrandOrange),
-                    shape = RoundedCornerShape(20.dp),
-                    modifier = Modifier.height(44.dp)
+                MkPrimaryButton(
+                    onClick = onConfirmSignOut,
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(50.dp)
                 ) {
-                    Text("Upgrade to Pro", fontWeight = FontWeight.Black)
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Icon(Icons.Default.ArrowForward, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Text(
+                        "Sign out",
+                        fontWeight = FontWeight.Bold
+                    )
                 }
             }
         }
@@ -187,84 +267,622 @@ fun SubscriptionCard() {
 }
 
 @Composable
-fun SettingsSection() {
-    Column(modifier = Modifier.padding(24.dp)) {
-        Text("SETTINGS", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Spacer(modifier = Modifier.height(12.dp))
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(32.dp),
-            color = MaterialTheme.colorScheme.surface,
-            border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.surfaceVariant)
-        ) {
-            Column {
-                SettingItem("Notifications", Icons.Default.NotificationsNone)
-                HorizontalDivider(modifier = Modifier.padding(horizontal = 24.dp), color = MaterialTheme.colorScheme.surfaceVariant)
-                SettingItem("Privacy", Icons.Default.LockOpen)
-                HorizontalDivider(modifier = Modifier.padding(horizontal = 24.dp), color = MaterialTheme.colorScheme.surfaceVariant)
-                SettingItem("Connected accounts", Icons.Default.Link)
-                HorizontalDivider(modifier = Modifier.padding(horizontal = 24.dp), color = MaterialTheme.colorScheme.surfaceVariant)
-                SettingItem("Language", Icons.Default.Translate)
-                HorizontalDivider(modifier = Modifier.padding(horizontal = 24.dp), color = MaterialTheme.colorScheme.surfaceVariant)
-                SettingItem("Data export", Icons.Default.FileDownload)
-                HorizontalDivider(modifier = Modifier.padding(horizontal = 24.dp), color = MaterialTheme.colorScheme.surfaceVariant)
-                SettingItem("Terms of Service", Icons.Default.Description)
-                HorizontalDivider(modifier = Modifier.padding(horizontal = 24.dp), color = MaterialTheme.colorScheme.surfaceVariant)
-                SettingItem("Privacy Policy", Icons.Default.Shield)
-            }
-        }
-    }
-}
-
-@Composable
-fun SettingItem(title: String, icon: ImageVector) {
-    Row(
+private fun EmptyBusinessProfile(
+    onSignOut: () -> Unit,
+    onAddBusinessData: () -> Unit,
+    onOpenSettings: () -> Unit,
+    onStartTour: () -> Unit
+) {
+    Column(
         modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 24.dp, vertical = 20.dp),
-        verticalAlignment = Alignment.CenterVertically
+            .fillMaxSize()
+            .statusBarsPadding()
+            .verticalScroll(rememberScrollState())
+            .padding(
+                start = 20.dp,
+                top = 20.dp,
+                end = 20.dp,
+                bottom = 88.dp + WindowInsets.navigationBars
+                    .asPaddingValues()
+                    .calculateBottomPadding()
+            ),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                "Profile",
+                style = MaterialTheme.typography.headlineMedium,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.weight(1f)
+            )
+
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Surface(
+                    onClick = onStartTour,
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.surfaceVariant,
+                    modifier = Modifier.size(44.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            Icons.Default.HelpOutline,
+                            contentDescription = "Help and app tour",
+                            tint = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.size(22.dp)
+                        )
+                    }
+                }
+
+                Surface(
+                    onClick = onOpenSettings,
+                    shape = CircleShape,
+                    color = BrandOrange.copy(alpha = 0.10f),
+                    border = BorderStroke(
+                        1.5.dp,
+                        BrandOrange.copy(alpha = 0.65f)
+                    ),
+                    modifier = Modifier.size(44.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.Default.Settings,
+                            contentDescription = "Settings",
+                            tint = BrandOrange,
+                            modifier = Modifier.size(22.dp)
+                        )
+                    }
+                }
+
+                Surface(
+                    onClick = onSignOut,
+                    shape = CircleShape,
+                    color = Color(0xFFFF3B30).copy(alpha = 0.12f),
+                    modifier = Modifier.size(44.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            Icons.Default.Logout,
+                            contentDescription = "Sign out",
+                            tint = Color(0xFFFF3B30),
+                            modifier = Modifier.size(22.dp)
+                        )
+                    }
+                }
+            }
+        }
+
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(24.dp),
+            color = MaterialTheme.colorScheme.surface
+        ) {
+            Column(
+                Modifier.padding(20.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(
+                    "Set up your business profile",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold
+                )
+
+                Text(
+                    "Add your business details to personalize your workspace. You can review and edit everything before saving.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+
+        Button(
+            onClick = onAddBusinessData,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(54.dp),
+            shape = RoundedCornerShape(18.dp),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = BrandOrange
+            )
+        ) {
+            Text(
+                "Add your business data",
+                fontWeight = FontWeight.Bold
+            )
+        }
+
+        SignOutAction(onSignOut)
+    }
+}
+
+@Composable
+private fun ProfileContent(
+    business: BusinessResponse,
+    onSignOut: () -> Unit,
+    onEditProfile: () -> Unit,
+    onOpenSettings: () -> Unit,
+    onStartTour: () -> Unit
+) {
+    val listState = rememberLazyListState()
+    var isExpanded by remember { mutableStateOf(true) }
+
+    val shouldExpand by remember {
+        derivedStateOf {
+            if (
+                listState.firstVisibleItemIndex > 0 ||
+                listState.firstVisibleItemScrollOffset > 100
+            ) {
+                false
+            } else if (
+                listState.firstVisibleItemIndex == 0 &&
+                listState.firstVisibleItemScrollOffset < 20
+            ) {
+                true
+            } else {
+                null
+            }
+        }
+    }
+
+    LaunchedEffect(shouldExpand) {
+        shouldExpand?.let { isExpanded = it }
+    }
+
+    val cardBgColor = MaterialTheme.colorScheme.surface
+    val textColor = MaterialTheme.colorScheme.onSurface
+    val subTextColor = MaterialTheme.colorScheme.onSurfaceVariant
+    val iconBgColor = MaterialTheme.colorScheme.surfaceVariant
+    val iconTint = MaterialTheme.colorScheme.onSurface
+
+    Column(
+        modifier = Modifier.fillMaxSize()
     ) {
         Surface(
-            shape = CircleShape,
-            color = BrandOrange.copy(alpha = 0.1f),
-            modifier = Modifier.size(40.dp)
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(
+                bottomStart = 32.dp,
+                bottomEnd = 32.dp
+            ),
+            color = cardBgColor,
+            border = BorderStroke(
+                1.dp,
+                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
+            )
         ) {
-            Box(contentAlignment = Alignment.Center) {
-                Icon(icon, contentDescription = null, tint = BrandOrange, modifier = Modifier.size(20.dp))
+            Box(modifier = Modifier.fillMaxWidth()) {
+                AbstractShapesArt(
+                    modifier = Modifier
+                        .matchParentSize()
+                        .alpha(0.35f)
+                )
+
+                Column(
+                    modifier = Modifier
+                        .statusBarsPadding()
+                        .padding(
+                            start = 22.dp,
+                            end = 22.dp,
+                            top = 14.dp,
+                            bottom = 10.dp
+                        ),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Surface(
+                                shape = CircleShape,
+                                color = BrandOrange,
+                                modifier = Modifier.size(
+                                    if (isExpanded) 54.dp else 40.dp
+                                )
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        Icons.Default.Business,
+                                        contentDescription = null,
+                                        tint = Color.White,
+                                        modifier = Modifier.size(
+                                            if (isExpanded) 24.dp else 18.dp
+                                        )
+                                    )
+                                }
+                            }
+
+                            if (!isExpanded) {
+                                Text(
+                                    business.businessName,
+                                    style = MaterialTheme.typography.titleLarge,
+                                    color = textColor,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            // HELP / QUESTION BUTTON
+                            Surface(
+                                onClick = onStartTour,
+                                shape = CircleShape,
+                                color = BrandOrange.copy(alpha = 0.15f),
+                                modifier = Modifier.size(40.dp)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = Icons.Default.HelpOutline,
+                                        contentDescription = "Help and app tour",
+                                        tint = BrandOrange,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
+                            }
+
+// SETTINGS BUTTON
+                            Surface(
+                                onClick = onOpenSettings,
+                                shape = CircleShape,
+                                color = BrandOrange.copy(alpha = 0.15f),
+                                modifier = Modifier.size(40.dp)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = Icons.Default.Settings,
+                                        contentDescription = "Settings",
+                                        tint = BrandOrange,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
+                            }
+
+                            Surface(
+                                onClick = onSignOut,
+                                shape = CircleShape,
+                                color = Color(0xFFFF3B30).copy(alpha = 0.15f),
+                                modifier = Modifier.size(40.dp)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        Icons.Default.Logout,
+                                        contentDescription = "Sign out",
+                                        tint = Color(0xFFFF3B30),
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    AnimatedVisibility(
+                        visible = isExpanded,
+                        enter = expandVertically(
+                            animationSpec = spring(
+                                stiffness = Spring.StiffnessMediumLow,
+                                dampingRatio = Spring.DampingRatioNoBouncy
+                            )
+                        ) + fadeIn(
+                            animationSpec = tween(
+                                220,
+                                easing = FastOutSlowInEasing
+                            )
+                        ),
+                        exit = shrinkVertically(
+                            animationSpec = spring(
+                                stiffness = Spring.StiffnessMediumLow,
+                                dampingRatio = Spring.DampingRatioNoBouncy
+                            )
+                        ) + fadeOut(
+                            animationSpec = tween(
+                                180,
+                                easing = FastOutSlowInEasing
+                            )
+                        )
+                    ) {
+                        Column(
+                            verticalArrangement = Arrangement.spacedBy(14.dp)
+                        ) {
+                            Column(
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Text(
+                                    business.businessName,
+                                    style = MaterialTheme.typography.headlineMedium,
+                                    color = textColor,
+                                    fontWeight = FontWeight.Bold
+                                )
+
+                                Text(
+                                    listOfNotNull(
+                                        business.sector,
+                                        business.subSector?.takeIf(String::isNotBlank)
+                                    ).joinToString("  ·  "),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = subTextColor
+                                )
+
+                                business.city?.takeIf(String::isNotBlank)?.let { city ->
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        modifier = Modifier.padding(top = 2.dp)
+                                    ) {
+                                        Icon(
+                                            Icons.Default.LocationOn,
+                                            contentDescription = null,
+                                            tint = BrandOrange,
+                                            modifier = Modifier.size(17.dp)
+                                        )
+
+                                        Spacer(Modifier.width(5.dp))
+
+                                        Text(
+                                            city,
+                                            color = subTextColor,
+                                            style = MaterialTheme.typography.bodyMedium
+                                        )
+                                    }
+                                }
+                            }
+
+                            Surface(
+                                onClick = onEditProfile,
+                                shape = RoundedCornerShape(50),
+                                color = BrandOrange.copy(alpha = 0.15f),
+                                border = BorderStroke(
+                                    1.dp,
+                                    BrandOrange.copy(alpha = 0.40f)
+                                )
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(
+                                        horizontal = 20.dp,
+                                        vertical = 9.dp
+                                    ),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Text(
+                                        "Edit business profile",
+                                        color = BrandOrange,
+                                        fontWeight = FontWeight.SemiBold,
+                                        style = MaterialTheme.typography.labelLarge
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable(
+                                onClick = { isExpanded = !isExpanded },
+                                indication = null,
+                                interactionSource = remember {
+                                    MutableInteractionSource()
+                                }
+                            )
+                            .padding(
+                                top = 4.dp,
+                                bottom = 2.dp
+                            ),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .width(36.dp)
+                                .height(4.dp)
+                                .clip(RoundedCornerShape(50))
+                                .background(textColor.copy(alpha = 0.25f))
+                        )
+                    }
+                }
             }
         }
-        Spacer(modifier = Modifier.width(16.dp))
-        Text(title, modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Black)
-        Icon(Icons.Default.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+
+        LazyColumn(
+            state = listState,
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(
+                start = 20.dp,
+                end = 20.dp,
+                top = 20.dp,
+                bottom = 88.dp + WindowInsets.navigationBars
+                    .asPaddingValues()
+                    .calculateBottomPadding()
+            ),
+            verticalArrangement = Arrangement.spacedBy(18.dp)
+        ) {
+            item {
+                ProfileSection(title = "Business profile") {
+                    ProfileValue("About", business.description)
+                    ProfileValue("Address", business.address)
+                    ProfileValue("Phone", business.phone)
+                    ProfileValue("WhatsApp", business.whatsapp)
+                    ProfileValue("Website", business.website)
+                    ProfileValue("Target audience", business.targetAudience)
+                }
+            }
+
+            item {
+                ProfileSection(title = "Brand voice") {
+                    ProfileValue("Personality", business.brandPersonality)
+                    ProfileValue("Tone", business.toneOfVoice)
+                    ProfileValue(
+                        "Preferred call to action",
+                        business.preferredCta
+                    )
+
+                    if (business.brandColors.isNotEmpty()) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                "Brand colors",
+                                modifier = Modifier.weight(1f),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                business.brandColors.forEach { colorHex ->
+                                    val color = runCatching {
+                                        Color(
+                                            android.graphics.Color.parseColor(colorHex)
+                                        )
+                                    }.getOrDefault(BrandOrange)
+
+                                    Box(
+                                        Modifier
+                                            .size(24.dp)
+                                            .clip(CircleShape)
+                                            .background(color)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            item {
+                val handles = business.socialHandles.filterValues(String::isNotBlank)
+
+                ProfileSection(title = "Social handles") {
+                    if (handles.isEmpty()) {
+                        Text(
+                            "No social handles saved yet.",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    } else {
+                        handles.forEach { (platform, handle) ->
+                            ProfileValue(
+                                platform.replaceFirstChar(Char::uppercase),
+                                handle
+                            )
+                        }
+                    }
+                }
+            }
+
+            item {
+                SignOutAction(onSignOut)
+            }
+        }
     }
 }
 
 @Composable
-fun SignOutButton(onSignOut: () -> Unit) {
+private fun SignOutAction(onSignOut: () -> Unit) {
+    val redColor = Color(0xFFFF3B30)
+
     Surface(
         onClick = onSignOut,
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp),
-        shape = RoundedCornerShape(24.dp),
-        color = Color(0xFFFFEBEE)
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(18.dp),
+        color = redColor.copy(alpha = 0.10f),
+        border = BorderStroke(
+            1.dp,
+            redColor.copy(alpha = 0.30f)
+        )
     ) {
         Row(
             modifier = Modifier.padding(vertical = 16.dp),
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(Icons.Default.Logout, contentDescription = null, tint = Color(0xFFC62828), modifier = Modifier.size(20.dp))
-            Spacer(modifier = Modifier.width(12.dp))
-            Text("Sign out", color = Color(0xFFC62828), fontWeight = FontWeight.Black, style = MaterialTheme.typography.titleLarge)
+            Icon(
+                Icons.Default.Logout,
+                contentDescription = null,
+                tint = redColor,
+                modifier = Modifier.size(20.dp)
+            )
+
+            Spacer(Modifier.width(9.dp))
+
+            Text(
+                "Sign out",
+                color = redColor,
+                fontWeight = FontWeight.Bold
+            )
         }
     }
 }
 
 @Composable
-fun VersionInfo() {
+private fun ProfileSection(
+    title: String,
+    content: @Composable ColumnScope.() -> Unit
+) {
     Column(
-        modifier = Modifier.fillMaxWidth().padding(vertical = 32.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
+        verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        Text("MarketMaster AI · v1.0.0", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(
+            title,
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.Bold
+        )
+
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(24.dp),
+            color = MaterialTheme.colorScheme.surface
+        ) {
+            Column(
+                Modifier.padding(
+                    horizontal = 18.dp,
+                    vertical = 10.dp
+                ),
+                content = content
+            )
+        }
+    }
+}
+
+@Composable
+private fun ProfileValue(
+    label: String,
+    value: String?
+) {
+    value?.takeIf(String::isNotBlank)?.let {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 9.dp),
+            verticalAlignment = Alignment.Top
+        ) {
+            Text(
+                label,
+                modifier = Modifier.weight(0.9f),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodyMedium
+            )
+
+            Spacer(Modifier.width(12.dp))
+
+            Text(
+                it,
+                modifier = Modifier.weight(1.1f),
+                fontWeight = FontWeight.Medium,
+                style = MaterialTheme.typography.bodyMedium
+            )
+        }
     }
 }

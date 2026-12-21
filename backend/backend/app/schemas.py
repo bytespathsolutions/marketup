@@ -25,6 +25,23 @@ class RefreshRequest(BaseModel):
     refresh_token: str
 
 
+class CognitoLoginResponse(BaseModel):
+    access_token: str
+    refresh_token: str
+    token_type: str = "bearer"
+    status: str
+
+
+class AccountLinkChallengeResponse(BaseModel):
+    challenge_id: str
+
+
+class AccountLinkVerifyRequest(BaseModel):
+    challenge_id: str
+    email: EmailStr
+    password: str
+
+
 # ---------- Business ----------
 class BusinessCreate(BaseModel):
     business_name: str
@@ -33,10 +50,22 @@ class BusinessCreate(BaseModel):
     sub_sector: Optional[str] = None
     description: Optional[str] = None
     address: Optional[str] = None
+    city: Optional[str] = None
     phone: Optional[str] = None
+    whatsapp: Optional[str] = None
     email: Optional[EmailStr] = None
-    brand_colors: List[str] = []
+    brand_colors: List[str] = Field(default_factory=list)
+    brand_personality: Optional[str] = None
+    tone_of_voice: Optional[str] = None
+    target_audience: Optional[str] = None
+    preferred_cta: Optional[str] = None
+    social_handles: dict[str, str] = Field(default_factory=dict)
     website: Optional[str] = None
+
+
+class GenerationBusinessProfile(BusinessCreate):
+    id: str
+    created_at: Optional[datetime] = None
 
 
 class BusinessResponse(BusinessCreate):
@@ -50,7 +79,15 @@ class BusinessResponse(BusinessCreate):
 
 # ---------- AI Content ----------
 class GenerateContentRequest(BaseModel):
-    occasion: Optional[str] = None  # e.g. "Diwali", "Weekend Special", None = auto-pick
+    business_profile: GenerationBusinessProfile
+    occasion: Optional[str] = None
+    post_type: Optional[str] = None
+    tone: Optional[str] = None
+    goal: Optional[str] = None
+    include_hashtags: bool = True
+    include_cta: bool = True
+    include_image_prompt: bool = True
+    include_reel_idea: bool = False
 
 
 class PostResponse(BaseModel):
@@ -61,6 +98,9 @@ class PostResponse(BaseModel):
     hashtags: List[str]
     cta: str
     image_prompt: str
+    generated_image: Optional[str] = None
+    reel_idea: Optional[str] = None
+    carousel_slides: List[str] = Field(default_factory=list)
     status: str
     ai_model_used: str
     created_at: datetime

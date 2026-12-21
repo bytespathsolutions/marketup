@@ -74,14 +74,20 @@ data class BusinessResponse(
 
 @Serializable
 data class GenerateContentRequest(
+    @SerialName("business_profile") val businessProfile: BusinessResponse,
     val occasion: String? = null,
+    @SerialName("post_type")
     val postType: String? = null,
     val tone: String? = null,
     val goal: String? = null,
+    @SerialName("include_hashtags")
     val includeHashtags: Boolean = true,
+    @SerialName("include_cta")
     val includeCta: Boolean = true,
+    @SerialName("include_image_prompt")
     val includeImagePrompt: Boolean = true,
-    val includeReelIdea: Boolean = false
+    @SerialName("include_reel_idea")
+    val includeReelIdea: Boolean = false,
 )
 
 @Serializable

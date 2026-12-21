@@ -17,7 +17,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.ChevronLeft
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.PhonelinkSetup
@@ -34,6 +33,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.marketplace.ui.theme.BrandOrange
 
 @Composable
@@ -128,7 +128,7 @@ fun DataSecurityScreen(onBack: () -> Unit) {
             // Legal Clause 3: AI Inference Processing Policy
             SecurityClauseCard(
                 title = "3. AI Content Generation Processing",
-                icon = Icons.Default.AutoAwesome,
+                icon = Icons.Default.Security,
                 text = "When you choose to generate content with AI, only the specific creative prompt parameters (e.g. occasion, post type, brand tone) and necessary brand profile context are transmitted via secure HTTPS APIs to run model inference. The resulting generated posts and creatives are stored directly on your local device."
             )
 

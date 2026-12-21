@@ -1,5 +1,6 @@
 package com.example.marketplace.ui.components
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -15,6 +16,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -25,31 +27,34 @@ import com.example.marketplace.ui.theme.BrandOrange
 @Composable
 fun BrandSocialLogo(
     platform: String,
-    modifier: Modifier = Modifier.size(34.dp)
+    modifier: Modifier = Modifier
 ) {
     val norm = platform.lowercase().trim()
+    val sizeModifier = modifier.size(34.dp)
+
     when {
         norm.contains("instagram") || norm == "ig" -> {
-            Surface(
-                modifier = modifier,
-                shape = RoundedCornerShape(10.dp),
-                brush = Brush.linearGradient(
-                    colors = listOf(Color(0xFF833AB4), Color(0xFFFD1D1D), Color(0xFFFCB045))
-                )
+            Box(
+                modifier = sizeModifier
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(
+                        Brush.linearGradient(
+                            colors = listOf(Color(0xFF833AB4), Color(0xFFFD1D1D), Color(0xFFFCB045))
+                        )
+                    ),
+                contentAlignment = Alignment.Center
             ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        Icons.Default.CameraAlt,
-                        contentDescription = "Instagram",
-                        tint = Color.White,
-                        modifier = Modifier.size(20.dp)
-                    )
-                }
+                Icon(
+                    Icons.Default.CameraAlt,
+                    contentDescription = "Instagram",
+                    tint = Color.White,
+                    modifier = Modifier.size(20.dp)
+                )
             }
         }
         norm.contains("facebook") || norm == "fb" -> {
             Surface(
-                modifier = modifier,
+                modifier = sizeModifier,
                 shape = RoundedCornerShape(10.dp),
                 color = Color(0xFF1877F2)
             ) {
@@ -60,7 +65,7 @@ fun BrandSocialLogo(
         }
         norm.contains("twitter") || norm == "x" -> {
             Surface(
-                modifier = modifier,
+                modifier = sizeModifier,
                 shape = RoundedCornerShape(10.dp),
                 color = Color(0xFF000000)
             ) {
@@ -71,7 +76,7 @@ fun BrandSocialLogo(
         }
         norm.contains("linkedin") -> {
             Surface(
-                modifier = modifier,
+                modifier = sizeModifier,
                 shape = RoundedCornerShape(10.dp),
                 color = Color(0xFF0A66C2)
             ) {
@@ -82,7 +87,7 @@ fun BrandSocialLogo(
         }
         norm.contains("whatsapp") || norm == "wa" -> {
             Surface(
-                modifier = modifier,
+                modifier = sizeModifier,
                 shape = CircleShape,
                 color = Color(0xFF25D366)
             ) {
@@ -98,7 +103,7 @@ fun BrandSocialLogo(
         }
         norm.contains("youtube") || norm == "yt" -> {
             Surface(
-                modifier = modifier,
+                modifier = sizeModifier,
                 shape = RoundedCornerShape(8.dp),
                 color = Color(0xFFFF0000)
             ) {
@@ -114,7 +119,7 @@ fun BrandSocialLogo(
         }
         norm.contains("pinterest") -> {
             Surface(
-                modifier = modifier,
+                modifier = sizeModifier,
                 shape = CircleShape,
                 color = Color(0xFFE60023)
             ) {
@@ -125,7 +130,7 @@ fun BrandSocialLogo(
         }
         else -> {
             Surface(
-                modifier = modifier,
+                modifier = sizeModifier,
                 shape = RoundedCornerShape(10.dp),
                 color = BrandOrange
             ) {

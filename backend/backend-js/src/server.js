@@ -1,6 +1,5 @@
 import cors from 'cors';
 import express from 'express';
-import mongoose from 'mongoose';
 import { config } from './config.js';
 import { migrate } from './db.js';
 import { aiContentRouter } from './routes/aiContent.js';
@@ -8,17 +7,6 @@ import { authRouter } from './routes/auth.js';
 import { businessRouter } from './routes/business.js';
 
 migrate();
-
-if (config.mongodbUri) {
-  mongoose.connect(config.mongodbUri)
-    .then(() => console.log('Connected to MongoDB Atlas'))
-    .catch(err => {
-      console.warn('MongoDB connection error: Failed to connect to MongoDB Atlas (Check IP whitelist). Logging will be disabled.');
-      // Keep the server running without crashing
-    });
-} else {
-  console.warn('MONGODB_URI not set. User logging to MongoDB will be disabled.');
-}
 
 const app = express();
 app.use(cors());

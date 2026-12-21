@@ -5,76 +5,68 @@ import android.app.NotificationManager
 import android.content.Context
 import android.os.Build
 import android.widget.Toast
-import androidx.core.app.NotificationCompat
-import androidx.core.app.NotificationManagerCompat
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ChevronLeft
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.DarkMode
+import androidx.compose.material.icons.filled.HelpOutline
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Policy
 import androidx.compose.material.icons.filled.Security
-import androidx.compose.material.icons.filled.Smartphone
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.RadioButton
-import androidx.compose.material3.RadioButtonDefaults
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
 import com.example.marketplace.data.local.TokenManager
-import com.example.marketplace.ui.theme.BrandOrange
+import com.example.marketplace.ui.theme.AccentColor
+import com.example.marketplace.ui.theme.AccentColorLight
+import com.example.marketplace.ui.theme.BrandColorOptions
 import kotlinx.coroutines.launch
 
 @Composable
 fun SettingsScreen(
     tokenManager: TokenManager,
     onBack: () -> Unit,
-    onNavigateToDataSecurity: () -> Unit
+    onNavigateToDataSecurity: () -> Unit,
+    onStartTour: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
     val selectedThemeMode by tokenManager.themeMode.collectAsState(initial = "system")
+    val selectedBrandColorHex by tokenManager.brandColorHex.collectAsState(initial = "0xFFF0793D")
     val notificationsEnabled by tokenManager.notificationsEnabled.collectAsState(initial = false)
 
-    var showPrivacyDialog by remember { mutableStateOf(false) }
-    var showTermsDialog by remember { mutableStateOf(false) }
+    var isPrivacyPolicyExpanded by remember { mutableStateOf(false) }
+    var isTermsExpanded by remember { mutableStateOf(false) }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -83,7 +75,7 @@ fun SettingsScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .statusBarsPadding()
-                    .padding(horizontal = 20.dp, vertical = 16.dp),
+                    .padding(horizontal = 20.dp, vertical = 14.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Surface(
@@ -101,11 +93,18 @@ fun SettingsScreen(
                     }
                 }
                 Spacer(Modifier.width(16.dp))
-                Text(
-                    "Settings",
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.Bold
-                )
+                Column {
+                    Text(
+                        "Settings",
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        "Preferences & workspace controls",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             }
         }
     ) { padding ->
@@ -115,83 +114,175 @@ fun SettingsScreen(
                 .padding(padding)
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(24.dp)
+            verticalArrangement = Arrangement.spacedBy(20.dp)
         ) {
-            // Section 1: UI Theme
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            // Section 1: Appearance
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
                     "APPEARANCE",
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     fontWeight = FontWeight.Bold
                 )
+
+                // Theme Mode (Light / Dark)
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(24.dp),
-                    color = MaterialTheme.colorScheme.surface
+                    shape = RoundedCornerShape(20.dp),
+                    color = MaterialTheme.colorScheme.surface,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
                 ) {
                     Column(
-                        modifier = Modifier.padding(vertical = 8.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                        modifier = Modifier.padding(vertical = 4.dp)
                     ) {
                         ThemeOptionItem(
-                            title = "Light theme",
+                            title = "Light Theme",
+                            subtitle = "Clean high-contrast daytime interface",
                             icon = Icons.Default.LightMode,
                             selected = selectedThemeMode == "light",
                             onSelect = {
                                 scope.launch { tokenManager.saveThemeMode("light") }
                             }
                         )
+
+                        HorizontalDivider(
+                            modifier = Modifier.padding(horizontal = 20.dp),
+                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                            thickness = 1.dp
+                        )
+
                         ThemeOptionItem(
-                            title = "Dark theme",
+                            title = "Dark Theme",
+                            subtitle = "Eye-friendly subdued nighttime theme",
                             icon = Icons.Default.DarkMode,
                             selected = selectedThemeMode == "dark",
                             onSelect = {
                                 scope.launch { tokenManager.saveThemeMode("dark") }
                             }
                         )
-                        ThemeOptionItem(
-                            title = "Follow device theme",
-                            icon = Icons.Default.Smartphone,
-                            selected = selectedThemeMode == "system",
-                            onSelect = {
-                                scope.launch { tokenManager.saveThemeMode("system") }
+                    }
+                }
+
+                Spacer(Modifier.height(4.dp))
+
+                // UI Theme / Accent Color Selection
+                val currentAccentName = BrandColorOptions.find {
+                    it.hexString.equals(selectedBrandColorHex, ignoreCase = true)
+                }?.name ?: "Custom Color"
+
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(20.dp),
+                    color = MaterialTheme.colorScheme.surface,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                ) {
+                    Column(
+                        modifier = Modifier.padding(18.dp),
+                        verticalArrangement = Arrangement.spacedBy(14.dp)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Surface(
+                                shape = CircleShape,
+                                color = AccentColorLight,
+                                modifier = Modifier.size(38.dp)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        Icons.Default.Palette,
+                                        contentDescription = null,
+                                        tint = AccentColor,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
                             }
-                        )
+                            Spacer(Modifier.width(12.dp))
+                            Column {
+                                Text(
+                                    "Accent Color: $currentAccentName",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Text(
+                                    "Personalize buttons, highlights and interactive elements",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            BrandColorOptions.forEach { option ->
+                                val isSelected = selectedBrandColorHex.equals(option.hexString, ignoreCase = true)
+                                Box(
+                                    modifier = Modifier
+                                        .size(46.dp)
+                                        .clip(CircleShape)
+                                        .background(option.color)
+                                        .border(
+                                            width = if (isSelected) 3.dp else 1.dp,
+                                            color = if (isSelected) MaterialTheme.colorScheme.onSurface else Color.Transparent,
+                                            shape = CircleShape
+                                        )
+                                        .clickable {
+                                            scope.launch { tokenManager.saveBrandColor(option.hexString) }
+                                        },
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    if (isSelected) {
+                                        Icon(
+                                            Icons.Default.Check,
+                                            contentDescription = option.name,
+                                            tint = Color.White,
+                                            modifier = Modifier.size(22.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }
 
             // Section 2: Notifications
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
                     "NOTIFICATIONS",
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     fontWeight = FontWeight.Bold
                 )
+
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(24.dp),
-                    color = MaterialTheme.colorScheme.surface
+                    shape = RoundedCornerShape(20.dp),
+                    color = MaterialTheme.colorScheme.surface,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
                 ) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(20.dp),
+                            .padding(18.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Surface(
                             shape = CircleShape,
-                            color = BrandOrange.copy(alpha = 0.15f),
-                            modifier = Modifier.size(42.dp)
+                            color = AccentColorLight,
+                            modifier = Modifier.size(40.dp)
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Icon(
                                     Icons.Default.Notifications,
                                     contentDescription = null,
-                                    tint = BrandOrange,
-                                    modifier = Modifier.size(22.dp)
+                                    tint = AccentColor,
+                                    modifier = Modifier.size(20.dp)
                                 )
                             }
                         }
@@ -220,126 +311,151 @@ fun SettingsScreen(
                             },
                             colors = SwitchDefaults.colors(
                                 checkedThumbColor = Color.White,
-                                checkedTrackColor = BrandOrange
+                                checkedTrackColor = AccentColor
                             )
                         )
                     }
                 }
             }
 
-            // Section 3: Privacy & Security
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            // Section 3: Help & Guide
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    "PRIVACY & LEGAL",
+                    "HELP & SUPPORT",
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     fontWeight = FontWeight.Bold
                 )
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(24.dp),
-                    color = MaterialTheme.colorScheme.surface
+                    shape = RoundedCornerShape(20.dp),
+                    color = MaterialTheme.colorScheme.surface,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
                 ) {
-                    Column(modifier = Modifier.padding(vertical = 6.dp)) {
+                    SettingsRowItem(
+                        title = "Interactive App Tour",
+                        subtitle = "Replay walkthrough of core features and tools",
+                        icon = Icons.Default.HelpOutline,
+                        onClick = onStartTour
+                    )
+                }
+            }
+
+            // Section 4: Privacy & Legal (Using Expandable Accordions)
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    "PRIVACY & LEGAL",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontWeight = FontWeight.Bold
+                )
+
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(20.dp),
+                    color = MaterialTheme.colorScheme.surface,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                ) {
+                    Column(modifier = Modifier.padding(vertical = 4.dp)) {
                         SettingsRowItem(
                             title = "Data Security",
                             subtitle = "Local storage & cloud auth transparency",
                             icon = Icons.Default.Security,
                             onClick = onNavigateToDataSecurity
                         )
-                        SettingsRowItem(
+
+                        HorizontalDivider(
+                            modifier = Modifier.padding(horizontal = 20.dp),
+                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                            thickness = 1.dp
+                        )
+
+                        SettingsAccordionItem(
                             title = "Privacy Policy",
-                            subtitle = "Read how your information is handled",
+                            subtitle = "Read how your business data is protected",
                             icon = Icons.Default.Policy,
-                            onClick = { showPrivacyDialog = true }
+                            expanded = isPrivacyPolicyExpanded,
+                            onToggle = { isPrivacyPolicyExpanded = !isPrivacyPolicyExpanded }
+                        ) {
+                            Text(
+                                text = "MarketUp is committed to protecting your privacy. Authentication credentials are encrypted and processed through AWS Cognito. Your business profile, post parameters, and creative assets reside locally on your device. We do not sell or monetize your private business data.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                lineHeight = 22.sp
+                            )
+                        }
+
+                        HorizontalDivider(
+                            modifier = Modifier.padding(horizontal = 20.dp),
+                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                            thickness = 1.dp
                         )
-                        SettingsRowItem(
+
+                        SettingsAccordionItem(
                             title = "Terms of Service",
-                            subtitle = "Usage terms and service conditions",
+                            subtitle = "Usage terms and commercial ownership",
                             icon = Icons.Default.Policy,
-                            onClick = { showTermsDialog = true }
-                        )
+                            expanded = isTermsExpanded,
+                            onToggle = { isTermsExpanded = !isTermsExpanded }
+                        ) {
+                            Text(
+                                text = "By using MarketUp, you retain full ownership and intellectual rights over all AI-generated content produced for your business. MarketUp provides creative generation tools on an as-is basis. Business owners remain responsible for final content verification prior to public broadcast.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                lineHeight = 22.sp
+                            )
+                        }
                     }
                 }
             }
 
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(24.dp))
         }
-    }
-
-    if (showPrivacyDialog) {
-        AlertDialog(
-            onDismissRequest = { showPrivacyDialog = false },
-            title = { Text("Privacy Policy", fontWeight = FontWeight.Bold) },
-            text = {
-                Text(
-                    "MarketUp is committed to protecting your privacy. We process authentication credentials through secure AWS Cognito infrastructure. Your business details, generated assets, and creative parameters reside solely on your local device. We never sell or distribute your personal data.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            },
-            confirmButton = {
-                TextButton(onClick = { showPrivacyDialog = false }) {
-                    Text("Close", color = BrandOrange, fontWeight = FontWeight.Bold)
-                }
-            }
-        )
-    }
-
-    if (showTermsDialog) {
-        AlertDialog(
-            onDismissRequest = { showTermsDialog = false },
-            title = { Text("Terms of Service", fontWeight = FontWeight.Bold) },
-            text = {
-                Text(
-                    "By using MarketUp, you retain full rights and ownership over all AI-generated content created for your business. MarketUp provides AI content tools as-is without warranties. Users are responsible for inspecting generated text and assets prior to public publishing.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            },
-            confirmButton = {
-                TextButton(onClick = { showTermsDialog = false }) {
-                    Text("Close", color = BrandOrange, fontWeight = FontWeight.Bold)
-                }
-            }
-        )
     }
 }
 
 @Composable
 private fun ThemeOptionItem(
     title: String,
+    subtitle: String,
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     selected: Boolean,
     onSelect: () -> Unit
 ) {
+    val bgColor = if (selected) AccentColor.copy(alpha = 0.08f) else Color.Transparent
     Surface(
         onClick = onSelect,
-        color = Color.Transparent,
+        color = bgColor,
         modifier = Modifier.fillMaxWidth()
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
+            modifier = Modifier.padding(horizontal = 18.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Icon(
                 icon,
                 contentDescription = null,
-                tint = if (selected) BrandOrange else MaterialTheme.colorScheme.onSurfaceVariant,
+                tint = if (selected) AccentColor else MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.size(22.dp)
             )
-            Spacer(Modifier.width(16.dp))
-            Text(
-                title,
-                modifier = Modifier.weight(1f),
-                style = MaterialTheme.typography.bodyLarge,
-                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                color = if (selected) BrandOrange else MaterialTheme.colorScheme.onSurface
-            )
+            Spacer(Modifier.width(14.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    title,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
+                    color = if (selected) AccentColor else MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
             RadioButton(
                 selected = selected,
                 onClick = onSelect,
-                colors = RadioButtonDefaults.colors(selectedColor = BrandOrange)
+                colors = RadioButtonDefaults.colors(selectedColor = AccentColor)
             )
         }
     }
@@ -358,7 +474,7 @@ private fun SettingsRowItem(
         modifier = Modifier.fillMaxWidth()
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 20.dp, vertical = 14.dp),
+            modifier = Modifier.padding(horizontal = 18.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Icon(
@@ -367,12 +483,13 @@ private fun SettingsRowItem(
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.size(22.dp)
             )
-            Spacer(Modifier.width(16.dp))
+            Spacer(Modifier.width(14.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     title,
                     style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface
                 )
                 Text(
                     subtitle,
@@ -390,6 +507,72 @@ private fun SettingsRowItem(
     }
 }
 
+@Composable
+private fun SettingsAccordionItem(
+    title: String,
+    subtitle: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    expanded: Boolean,
+    onToggle: () -> Unit,
+    content: @Composable () -> Unit
+) {
+    Surface(
+        onClick = onToggle,
+        color = Color.Transparent,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 18.dp, vertical = 14.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    icon,
+                    contentDescription = null,
+                    tint = if (expanded) AccentColor else MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(22.dp)
+                )
+                Spacer(Modifier.width(14.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        title,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (expanded) AccentColor else MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        subtitle,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Icon(
+                    imageVector = if (expanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+                    contentDescription = if (expanded) "Collapse" else "Expand",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+
+            AnimatedVisibility(
+                visible = expanded,
+                enter = expandVertically() + fadeIn(),
+                exit = shrinkVertically() + fadeOut()
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 10.dp, start = 36.dp, end = 6.dp)
+                ) {
+                    content()
+                }
+            }
+        }
+    }
+}
+
+@android.annotation.SuppressLint("MissingPermission", "NotificationPermission")
 private fun triggerNotification(context: Context) {
     val message = "Thank you for turning on notifications. You will receive updates via notifications."
     val channelId = "marketup_updates_channel"

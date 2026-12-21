@@ -35,18 +35,32 @@ function getBusinessOr404(req, res) {
   return business;
 }
 
-aiContentRouter.post('/ai/generate', requireAuth, async (req, res) => {
-  const business = getBusinessOr404(req, res);
-  if (!business) return;
+aiContentRouter.post('/ai/generate', async (req, res) => {
+  const body = req.body || {};
+  const business = body.business_profile;
+  if (!business?.id || !business.business_name || !business.sector) {
+    return res.status(422).json({ detail: 'A complete business_profile is required' });
+  }
 
-  const options = req.body || {};
+  const options = {
+    occasion: body.occasion,
+    postType: body.post_type,
+    tone: body.tone,
+    goal: body.goal,
+    includeHashtags: body.include_hashtags !== false,
+    includeCta: body.include_cta !== false,
+    includeImagePrompt: body.include_image_prompt !== false,
+    includeReelIdea: body.include_reel_idea === true,
+  };
   const occasion = options.occasion || null;
 
   let result;
   try {
-    // Determine mode from config or query param if we want flexibility
-    // For now, it defaults to 'preset' as per service implementation
-    result = await contentGenerationService.generatePostContent(business, options);
+    result = await contentGenerationService.generatePostContent(
+      business,
+      options,
+      req.get('X-Api-Key'),
+    );
   } catch (err) {
     if (err.message === 'AI_NOT_CONFIGURED') {
       return res.status(503).json({ detail: 'AI generation not configured' });
@@ -54,28 +68,21 @@ aiContentRouter.post('/ai/generate', requireAuth, async (req, res) => {
     return res.status(502).json({ detail: `Content generation failed: ${err.message}` });
   }
 
-  const id = uuidv4();
-  db.prepare(
-    `INSERT INTO posts
-      (id, business_id, occasion, caption, hashtags, cta, image_prompt,
-       generated_image, reel_idea, carousel_slides, status, ai_model_used)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?)`,
-  ).run(
-    id,
-    business.id,
+  return res.status(201).json({
+    id: uuidv4(),
+    business_id: business.id,
     occasion,
-    result.caption,
-    JSON.stringify(result.hashtags),
-    result.cta,
-    result.image_prompt,
-    result.generated_image || null,
-    result.reel_idea || null,
-    JSON.stringify(result.carousel_slides || []),
-    result.model_used,
-  );
-
-  const row = db.prepare('SELECT * FROM posts WHERE id = ?').get(id);
-  return res.status(201).json(serializePost(row));
+    caption: result.caption,
+    hashtags: result.hashtags || [],
+    cta: result.cta || '',
+    image_prompt: result.image_prompt || '',
+    generated_image: result.generated_image || null,
+    reel_idea: result.reel_idea || null,
+    carousel_slides: result.carousel_slides || [],
+    status: 'pending',
+    ai_model_used: result.model_used,
+    created_at: new Date().toISOString(),
+  });
 });
 
 aiContentRouter.get('/businesses/me/posts', requireAuth, (req, res) => {
