@@ -205,24 +205,6 @@ The Express server starts listening at `http://localhost:8000`.
 
 ---
 
-## 🔑 Environment Variables Reference
-
-### Python Backend (`backend/backend/.env`)
-
-| Variable | Description | Default |
-|---|---|---|
-| `JWT_SECRET_KEY` | Secret key for signing internal access/refresh JWT tokens | `CHANGE_ME_IN_PRODUCTION` |
-| `DATABASE_URL` | SQLAlchemy connection string | `sqlite:///./marketup.db` |
-| `COGNITO_USER_POOL_ID` | AWS Cognito User Pool ID | `ap-southeast-2_OF9btlw6d` |
-| `COGNITO_CLIENT_ID` | AWS Cognito App Client ID | `3sgl70i5v1fsvlp9qu1aa8it28` |
-| `META_APP_ID` | Meta Developer Application ID | — |
-| `META_APP_SECRET` | Meta Developer Application Secret | — |
-| `META_REDIRECT_URI` | Meta OAuth Callback URL | `http://localhost:8000/api/meta/oauth/callback` |
-| `COLAB_IMAGE_API_URL` | Google Colab SDXL Turbo endpoint | — |
-| `COLAB_IMAGE_API_SECRET` | Bearer token for Colab image server | — |
-
----
-
 ## 📡 Key API Endpoints
 
 | Method | Path | Auth | Purpose |
