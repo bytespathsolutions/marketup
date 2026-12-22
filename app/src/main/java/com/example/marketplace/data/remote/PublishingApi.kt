@@ -6,6 +6,12 @@ import retrofit2.http.*
 
 interface PublishingApi {
 
+    @GET("api/instagram/oauth/authorize")
+    suspend fun getInstagramAuthorizeUrl(): MetaAuthorizeDto
+
+    @GET("api/facebook/oauth/authorize")
+    suspend fun getFacebookAuthorizeUrl(): MetaAuthorizeDto
+
     @GET("api/meta/oauth/authorize")
     suspend fun getMetaAuthorizeUrl(): MetaAuthorizeDto
 

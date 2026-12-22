@@ -17,7 +17,7 @@ class PublishingViewModel(
     private val publishingRepository: PublishingRepository
 ) : ViewModel() {
 
-    private val _accounts = MutableStateFlow<List<SocialAccountDto>>(emptyList())
+    private val _accounts = MutableStateFlow(publishingRepository.cachedAccounts.value)
     val accounts: StateFlow<List<SocialAccountDto>> = _accounts.asStateFlow()
 
     private val _isLoading = MutableStateFlow(false)
@@ -54,6 +54,7 @@ class PublishingViewModel(
     }
 
     fun loadConnectedAccounts() {
+        if (_isLoading.value) return
         viewModelScope.launch {
             _isLoading.value = true
             _errorMessage.value = null
@@ -66,6 +67,14 @@ class PublishingViewModel(
                 }
             _isLoading.value = false
         }
+    }
+
+    suspend fun getInstagramAuthorizationUrl(): Result<String> {
+        return publishingRepository.getInstagramAuthorizeUrl()
+    }
+
+    suspend fun getFacebookAuthorizationUrl(): Result<String> {
+        return publishingRepository.getFacebookAuthorizeUrl()
     }
 
     suspend fun getAuthorizationUrl(): Result<String> {

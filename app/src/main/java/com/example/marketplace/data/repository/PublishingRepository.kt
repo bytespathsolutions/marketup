@@ -5,6 +5,9 @@ import com.example.marketplace.data.models.*
 import com.example.marketplace.data.remote.PublishingApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.flow
 
 class PublishingRepository(
@@ -12,6 +15,22 @@ class PublishingRepository(
     private val tokenManager: TokenManager,
     private val authRepository: AuthRepository? = null
 ) {
+    private val _cachedAccounts = MutableStateFlow<List<SocialAccountDto>>(emptyList())
+    val cachedAccounts: StateFlow<List<SocialAccountDto>> = _cachedAccounts.asStateFlow()
+    suspend fun getInstagramAuthorizeUrl(): Result<String> {
+        return runCatching {
+            val response = api.getInstagramAuthorizeUrl()
+            response.authorizationUrl
+        }
+    }
+
+    suspend fun getFacebookAuthorizeUrl(): Result<String> {
+        return runCatching {
+            val response = api.getFacebookAuthorizeUrl()
+            response.authorizationUrl
+        }
+    }
+
     suspend fun getMetaAuthorizeUrl(): Result<String> {
         return runCatching {
             val response = api.getMetaAuthorizeUrl()
@@ -22,7 +41,9 @@ class PublishingRepository(
     suspend fun getConnectedAccounts(): Result<List<SocialAccountDto>> {
         return runCatching {
             val response = api.getConnectedAccounts()
-            response.accounts
+            val active = response.accounts.filter { it.isActive }
+            _cachedAccounts.value = active
+            active
         }
     }
 
@@ -32,6 +53,7 @@ class PublishingRepository(
             if (!response.isSuccessful) {
                 throw Exception("Failed to disconnect account (HTTP ${response.code()})")
             }
+            _cachedAccounts.value = _cachedAccounts.value.filterNot { it.id == accountId }
         }
     }
 
