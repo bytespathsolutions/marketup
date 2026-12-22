@@ -57,7 +57,7 @@ object NetworkModule {
             .addInterceptor(loggingInterceptor)
             .addInterceptor(AuthInterceptor(tokenManager, authRepository))
             .connectTimeout(15, TimeUnit.SECONDS)
-            .readTimeout(15, TimeUnit.SECONDS)
+            .readTimeout(60, TimeUnit.SECONDS)
             .writeTimeout(15, TimeUnit.SECONDS)
             .build()
 
