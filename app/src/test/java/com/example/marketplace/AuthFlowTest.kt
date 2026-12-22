@@ -169,6 +169,8 @@ class AuthFlowTest {
     @Test
     fun testAccountLinkingFailsWhenNoCognitoSessionExists() {
         val mockApi = object : PublishingApi {
+            override suspend fun getInstagramAuthorizeUrl() = TODO()
+            override suspend fun getFacebookAuthorizeUrl() = TODO()
             override suspend fun getMetaAuthorizeUrl() = TODO()
             override suspend fun getConnectedAccounts() = TODO()
             override suspend fun disconnectAccount(accountId: String) = TODO()

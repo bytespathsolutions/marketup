@@ -1,5 +1,8 @@
 package com.example.marketplace.ui.screens.home
 
+import android.content.Intent
+import android.net.Uri
+import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
@@ -69,14 +72,19 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -91,6 +99,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.marketplace.MarketplaceApplication
 import com.example.marketplace.data.models.BusinessResponse
 import com.example.marketplace.data.models.PostResponse
+import com.example.marketplace.data.models.SocialAccountDto
 import com.example.marketplace.ui.components.AbstractShapesArt
 import com.example.marketplace.ui.components.BrandSocialLogo
 import com.example.marketplace.ui.theme.AccentColor
@@ -99,6 +108,8 @@ import com.example.marketplace.ui.theme.BrandOrange
 import com.example.marketplace.ui.theme.MkPrimaryButton
 import com.example.marketplace.ui.theme.MkStatusChip
 import com.example.marketplace.ui.viewmodel.HomeViewModel
+import com.example.marketplace.ui.viewmodel.PublishingViewModel
+import kotlinx.coroutines.launch
 
 
 // ============================================================
@@ -126,7 +137,23 @@ fun HomeScreen(
         )
     )
 
+    val publishingViewModel: PublishingViewModel = viewModel(
+        factory = PublishingViewModel.Factory(app.publishingRepository)
+    )
+
     val uiState by viewModel.uiState.collectAsState()
+    val oauthAccounts by publishingViewModel.accounts.collectAsState()
+    val lifecycleOwner = LocalLifecycleOwner.current
+
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                publishingViewModel.loadConnectedAccounts()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     var showAddAccountSheet by remember {
         mutableStateOf(false)
@@ -225,7 +252,8 @@ fun HomeScreen(
                         item {
                             HomeBentoOverviewSection(
                                 posts = state.recentPosts,
-                                business = state.business
+                                business = state.business,
+                                oauthAccountsCount = oauthAccounts.size
                             )
                         }
 
@@ -245,7 +273,7 @@ fun HomeScreen(
 
                                 ConnectedAccountsSection(
                                     business = business,
-
+                                    oauthAccounts = oauthAccounts,
                                     onAddAccountClick = {
                                         showAddAccountSheet = true
                                     },
@@ -314,17 +342,9 @@ fun HomeScreen(
     if (showAddAccountSheet) {
 
         AddConnectedAccountBottomSheet(
-
+            publishingViewModel = publishingViewModel,
             onDismiss = {
                 showAddAccountSheet = false
-            },
-
-            onSave = { platform, handle ->
-
-                viewModel.addSocialHandle(
-                    platform,
-                    handle
-                )
             }
         )
     }
@@ -784,13 +804,14 @@ private fun BentoQuotaTile(
 @Composable
 private fun HomeBentoOverviewSection(
     posts: List<PostResponse>,
-    business: BusinessResponse?
+    business: BusinessResponse?,
+    oauthAccountsCount: Int = 0
 ) {
     val totalPosts = posts.size
     val pendingCount = posts.count { it.status.equals("pending", ignoreCase = true) }
     val approvedCount = posts.count { it.status.equals("approved", ignoreCase = true) || it.status.equals("scheduled", ignoreCase = true) }
     val rejectedCount = posts.count { it.status.equals("rejected", ignoreCase = true) }
-    val connectedChannelsCount = business?.socialHandles?.count { it.value.isNotBlank() } ?: 0
+    val connectedChannelsCount = oauthAccountsCount + (business?.socialHandles?.count { it.value.isNotBlank() } ?: 0)
 
     // Monthly Quota & Usage
     val totalImageQuota = 15
@@ -916,12 +937,14 @@ private fun HomeBentoOverviewSection(
 @Composable
 private fun ConnectedAccountsSection(
     business: BusinessResponse,
+    oauthAccounts: List<SocialAccountDto>,
     onAddAccountClick: () -> Unit,
     onViewAllClick: () -> Unit = {}
 ) {
     val accounts = business.socialHandles.filterValues {
         it.isNotBlank()
     }
+    val hasAnyAccount = oauthAccounts.isNotEmpty() || accounts.isNotEmpty()
 
     Column(
         verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -967,7 +990,7 @@ private fun ConnectedAccountsSection(
             }
         }
 
-        if (accounts.isEmpty()) {
+        if (!hasAnyAccount) {
             Surface(
                 onClick = onAddAccountClick,
                 shape = RoundedCornerShape(18.dp),
@@ -1016,6 +1039,44 @@ private fun ConnectedAccountsSection(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
+                oauthAccounts.forEach { acc ->
+                    Surface(
+                        shape = RoundedCornerShape(18.dp),
+                        color = MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(
+                            1.dp,
+                            AccentColor.copy(alpha = 0.45f)
+                        )
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(
+                                horizontal = 14.dp,
+                                vertical = 10.dp
+                            ),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            BrandSocialLogo(
+                                platform = acc.platform
+                            )
+
+                            Column {
+                                Text(
+                                    acc.platform.replaceFirstChar(Char::uppercase),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = AccentColor
+                                )
+
+                                Text(
+                                    acc.accountName,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
+                        }
+                    }
+                }
+
                 accounts.forEach { (platform, handle) ->
                     Surface(
                         shape = RoundedCornerShape(18.dp),
@@ -1110,96 +1171,67 @@ private fun ConnectedAccountsSection(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun AddConnectedAccountBottomSheet(
-    onDismiss: () -> Unit,
-    onSave: (platform: String, handle: String) -> Unit
+    publishingViewModel: PublishingViewModel,
+    onDismiss: () -> Unit
 ) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var connectingPlatform by remember { mutableStateOf<String?>(null) }
+    var connectError by remember { mutableStateOf<String?>(null) }
 
-    var expandedDropdown by remember {
-        mutableStateOf(false)
+    val connectedAccounts by publishingViewModel.accounts.collectAsState()
+    val connectedPlatforms = remember(connectedAccounts) {
+        connectedAccounts.map { it.platform.lowercase().trim() }.toSet()
     }
 
-    var selectedPlatform by remember {
-        mutableStateOf("Instagram")
+    val socialApps = listOf(
+        Triple("Instagram", "Connect directly via Instagram Login", true),
+        Triple("Facebook", "Connect directly via Facebook Pages", true),
+        Triple("Twitter / X", "Coming soon", false),
+        Triple("LinkedIn", "Coming soon", false),
+        Triple("WhatsApp", "Coming soon", false),
+        Triple("YouTube", "Coming soon", false),
+        Triple("Pinterest", "Coming soon", false),
+        Triple("TikTok", "Coming soon", false)
+    ).filter { (appName, _, _) ->
+        appName.lowercase().trim() !in connectedPlatforms
     }
 
-    var customPlatform by remember {
-        mutableStateOf("")
-    }
-
-    var handleText by remember {
-        mutableStateOf("")
-    }
-
-    val presetPlatforms = listOf(
-        "Instagram",
-        "Facebook",
-        "Twitter / X",
-        "LinkedIn",
-        "WhatsApp",
-        "YouTube",
-        "Pinterest",
-        "TikTok",
-        "Custom App"
-    )
-
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(
-        skipPartiallyExpanded = true
-    ), shape = RoundedCornerShape(
-        topStart = 28.dp,
-        topEnd = 28.dp
-    ), containerColor = MaterialTheme.colorScheme.surface) {
-
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        containerColor = MaterialTheme.colorScheme.surface
+    ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .navigationBarsPadding()
                 .imePadding()
                 .verticalScroll(rememberScrollState())
-                .padding(
-                    horizontal = 24.dp,
-                    vertical = 20.dp
-                ),
-
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+                .padding(horizontal = 24.dp, vertical = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-
-            // HEADER
-
             Row(
                 modifier = Modifier.fillMaxWidth(),
-
                 horizontalArrangement = Arrangement.SpaceBetween,
-
                 verticalAlignment = Alignment.CenterVertically
             ) {
-
                 Text(
-                    "Add Connected App",
-
+                    "Connect Social Accounts",
                     style = MaterialTheme.typography.titleLarge,
-
                     fontWeight = FontWeight.Bold
                 )
-
                 Surface(
                     shape = CircleShape,
-
                     color = MaterialTheme.colorScheme.surfaceVariant,
-
                     modifier = Modifier.size(36.dp),
-
                     onClick = onDismiss
                 ) {
-
-                    Box(
-                        contentAlignment = Alignment.Center
-                    ) {
-
+                    Box(contentAlignment = Alignment.Center) {
                         Icon(
                             Icons.Default.Close,
-
                             contentDescription = "Close",
-
                             modifier = Modifier.size(18.dp)
                         )
                     }
@@ -1207,184 +1239,112 @@ private fun AddConnectedAccountBottomSheet(
             }
 
             Text(
-                "Select a platform from the dropdown or enter a custom app name to connect to your workspace.",
-
+                "Select an app below to redirect and connect your channel directly.",
                 style = MaterialTheme.typography.bodySmall,
-
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
 
-            Text(
-                "SELECT PLATFORM",
-
-                style = MaterialTheme.typography.labelMedium,
-
-                fontWeight = FontWeight.Bold
-            )
-
-            // PLATFORM DROPDOWN
-
-            ExposedDropdownMenuBox(
-                expanded = expandedDropdown,
-
-                onExpandedChange = {
-                    expandedDropdown = !expandedDropdown
-                }
-            ) {
-
-                OutlinedTextField(
-                    value = selectedPlatform,
-
-                    onValueChange = {},
-
-                    readOnly = true,
-
-                    label = {
-                        Text("App Platform")
-                    },
-
-                    trailingIcon = {
-                        ExposedDropdownMenuDefaults.TrailingIcon(
-                            expanded = expandedDropdown
-                        )
-                    },
-
-                    colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(
-                        focusedBorderColor = BrandOrange,
-
-                        unfocusedBorderColor = MaterialTheme.colorScheme.outline
-                    ),
-
-                    modifier = Modifier
-                        .menuAnchor()
-                        .fillMaxWidth(),
-
-                    shape = RoundedCornerShape(14.dp)
-                )
-
-                ExposedDropdownMenu(
-                    expanded = expandedDropdown,
-
-                    onDismissRequest = {
-                        expandedDropdown = false
-                    }
+            if (connectError != null) {
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.errorContainer,
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-
-                    presetPlatforms.forEach { platform ->
-
-                        DropdownMenuItem(
-                            text = {
-                                Text(
-                                    platform,
-                                    fontWeight = FontWeight.SemiBold
-                                )
-                            },
-
-                            onClick = {
-
-                                selectedPlatform = platform
-
-                                expandedDropdown = false
-                            }
-                        )
-                    }
+                    Text(
+                        text = connectError!!,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onErrorContainer,
+                        modifier = Modifier.padding(12.dp)
+                    )
                 }
             }
 
-            // CUSTOM PLATFORM INPUT
+            socialApps.forEach { (appName, subtitle, isDirectOAuth) ->
+                val isThisConnecting = connectingPlatform == appName
+                Surface(
+                    onClick = {
+                        if (!isDirectOAuth) {
+                            Toast.makeText(
+                                context,
+                                "$appName direct connection is coming soon",
+                                Toast.LENGTH_SHORT
+                            ).show()
+                            return@Surface
+                        }
+                        if (connectingPlatform != null) return@Surface
 
-            if (selectedPlatform == "Custom App") {
-
-                OutlinedTextField(
-                    value = customPlatform,
-
-                    onValueChange = {
-                        customPlatform = it
+                        scope.launch {
+                            connectingPlatform = appName
+                            connectError = null
+                            val result = if (appName == "Instagram") {
+                                publishingViewModel.getInstagramAuthorizationUrl()
+                            } else {
+                                publishingViewModel.getFacebookAuthorizationUrl()
+                            }
+                            result
+                                .onSuccess { url ->
+                                    try {
+                                        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
+                                        context.startActivity(intent)
+                                        onDismiss()
+                                    } catch (e: Exception) {
+                                        connectError = "Could not open browser: ${e.localizedMessage ?: "Unknown error"}"
+                                    }
+                                }
+                                .onFailure { err ->
+                                    connectError = err.localizedMessage ?: "Failed to start $appName connection"
+                                }
+                            connectingPlatform = null
+                        }
                     },
+                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.surface,
+                    border = BorderStroke(
+                        1.dp,
+                        if (isDirectOAuth) AccentColor.copy(alpha = 0.35f)
+                        else MaterialTheme.colorScheme.outlineVariant
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .alpha(if (isDirectOAuth) 1f else 0.65f)
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(14.dp)
+                    ) {
+                        BrandSocialLogo(platform = appName)
 
-                    label = {
-                        Text("Custom App Name")
-                    },
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = appName,
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = subtitle,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
 
-                    placeholder = {
-                        Text("e.g. TikTok, Threads, Website")
-                    },
-
-                    singleLine = true,
-
-                    modifier = Modifier.fillMaxWidth(),
-
-                    shape = RoundedCornerShape(14.dp),
-
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = BrandOrange
-                    )
-                )
-            }
-
-            // HANDLE INPUT
-
-            OutlinedTextField(
-                value = handleText,
-
-                onValueChange = {
-                    handleText = it
-                },
-
-                label = {
-                    Text("Handle or Link")
-                },
-
-                placeholder = {
-                    Text("e.g. @mybusiness or https://...")
-                },
-
-                singleLine = true,
-
-                modifier = Modifier.fillMaxWidth(),
-
-                shape = RoundedCornerShape(14.dp),
-
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = BrandOrange
-                )
-            )
-
-            Spacer(Modifier.height(8.dp))
-
-            // SAVE CONNECTION
-
-            val canSave = handleText.isNotBlank() &&
-                    (selectedPlatform != "Custom App" || customPlatform.isNotBlank())
-
-            MkPrimaryButton(
-                enabled = canSave,
-                onClick = {
-                    val finalPlatform = if (selectedPlatform == "Custom App") {
-                        customPlatform.trim()
-                    } else {
-                        selectedPlatform
+                        if (isThisConnecting) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(20.dp),
+                                strokeWidth = 2.dp,
+                                color = AccentColor
+                            )
+                        } else {
+                            Icon(
+                                imageVector = Icons.Default.ChevronRight,
+                                contentDescription = "Connect $appName",
+                                tint = if (isDirectOAuth) AccentColor else MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                     }
-                    val finalHandle = handleText.trim()
-
-                    if (finalPlatform.isNotBlank() && finalHandle.isNotBlank()) {
-                        onSave(finalPlatform, finalHandle)
-                        onDismiss()
-                    }
-                },
-
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(52.dp)
-            ) {
-
-                Text(
-                    "Save Connection",
-
-                    fontWeight = FontWeight.Bold,
-
-                    fontSize = 15.sp
-                )
+                }
             }
         }
     }

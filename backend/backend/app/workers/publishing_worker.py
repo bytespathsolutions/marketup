@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 from app.db import SessionLocal
 from app.models import Post
 from app.meta_models import PublishJob, SocialAccount
+from app.core.meta_config import meta_settings
 from app.core.token_encryption import decrypt_token
 from app.services.meta_publishing_service import meta_publishing_service, MetaPublishingError
 from app.services.publishing_scheduler_service import publishing_scheduler_service
@@ -63,12 +64,15 @@ class PublishingWorker:
             container_id = None
 
             if job.platform.lower() == "instagram":
+                use_ig_graph = account.meta_page_id is None
                 platform_post_id, container_id = meta_publishing_service.execute_instagram_publish_workflow(
                     ig_user_id=account.account_id,
                     access_token=access_token,
                     image_url=job.image_url,
                     caption=job.caption_text,
                     existing_container_id=job.container_id,
+                    graph_base_url=meta_settings.instagram_graph_base_url if use_ig_graph else meta_settings.meta_graph_base_url,
+                    api_version=meta_settings.instagram_api_version if use_ig_graph else meta_settings.meta_api_version,
                 )
             elif job.platform.lower() == "facebook":
                 platform_post_id = meta_publishing_service.execute_facebook_page_publish(

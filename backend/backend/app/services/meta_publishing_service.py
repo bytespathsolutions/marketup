@@ -67,12 +67,22 @@ class MetaPublishingService:
             raise MetaPublishingError(f"Network error connecting to Meta API: {err}", status_code=502) from err
 
     # ---------- Instagram Publishing Workflow ----------
-    def create_instagram_container(self, ig_user_id: str, access_token: str, image_url: str, caption: str) -> str:
+    def create_instagram_container(
+        self,
+        ig_user_id: str,
+        access_token: str,
+        image_url: str,
+        caption: str,
+        graph_base_url: Optional[str] = None,
+        api_version: Optional[str] = None,
+    ) -> str:
         """
         Step 1: Create Instagram Media Container.
         POST /{ig-user-id}/media
         """
-        url = f"{meta_settings.meta_graph_base_url}/{meta_settings.meta_api_version}/{ig_user_id}/media"
+        base = graph_base_url or meta_settings.meta_graph_base_url
+        ver = api_version or meta_settings.meta_api_version
+        url = f"{base}/{ver}/{ig_user_id}/media"
         payload = {
             "image_url": image_url,
             "caption": caption,
@@ -84,26 +94,43 @@ class MetaPublishingService:
             raise MetaPublishingError("Instagram container creation returned no container ID")
         return container_id
 
-    def check_instagram_container_status(self, container_id: str, access_token: str) -> Tuple[str, str]:
+    def check_instagram_container_status(
+        self,
+        container_id: str,
+        access_token: str,
+        graph_base_url: Optional[str] = None,
+        api_version: Optional[str] = None,
+    ) -> Tuple[str, str]:
         """
         Step 2: Check Status of Container.
         GET /{container-id}?fields=status_code,status
         Returns: (status_code, status_message)
         """
+        base = graph_base_url or meta_settings.meta_graph_base_url
+        ver = api_version or meta_settings.meta_api_version
         params = {
             "fields": "status_code,status",
             "access_token": access_token,
         }
-        url = f"{meta_settings.meta_graph_base_url}/{meta_settings.meta_api_version}/{container_id}?{urllib.parse.urlencode(params)}"
+        url = f"{base}/{ver}/{container_id}?{urllib.parse.urlencode(params)}"
         res = self._http_request("GET", url)
         return res.get("status_code", "UNKNOWN"), res.get("status", "")
 
-    def publish_instagram_container(self, ig_user_id: str, access_token: str, container_id: str) -> str:
+    def publish_instagram_container(
+        self,
+        ig_user_id: str,
+        access_token: str,
+        container_id: str,
+        graph_base_url: Optional[str] = None,
+        api_version: Optional[str] = None,
+    ) -> str:
         """
         Step 3: Publish Container.
         POST /{ig-user-id}/media_publish
         """
-        url = f"{meta_settings.meta_graph_base_url}/{meta_settings.meta_api_version}/{ig_user_id}/media_publish"
+        base = graph_base_url or meta_settings.meta_graph_base_url
+        ver = api_version or meta_settings.meta_api_version
+        url = f"{base}/{ver}/{ig_user_id}/media_publish"
         payload = {
             "creation_id": container_id,
             "access_token": access_token,
@@ -123,6 +150,8 @@ class MetaPublishingService:
         existing_container_id: Optional[str] = None,
         max_status_polls: int = 10,
         poll_interval_sec: float = 3.0,
+        graph_base_url: Optional[str] = None,
+        api_version: Optional[str] = None,
     ) -> Tuple[str, str]:
         """
         Executes full 3-step Instagram publishing pipeline.
@@ -135,11 +164,17 @@ class MetaPublishingService:
         else:
             # Step 1: Create Container
             logger.info(f"Creating Instagram container for IG user {ig_user_id}...")
-            container_id = self.create_instagram_container(ig_user_id, access_token, image_url, caption)
+            container_id = self.create_instagram_container(
+                ig_user_id, access_token, image_url, caption,
+                graph_base_url=graph_base_url, api_version=api_version,
+            )
 
         # Step 2: Poll Container Status until FINISHED
         for attempt in range(1, max_status_polls + 1):
-            status_code, status_msg = self.check_instagram_container_status(container_id, access_token)
+            status_code, status_msg = self.check_instagram_container_status(
+                container_id, access_token,
+                graph_base_url=graph_base_url, api_version=api_version,
+            )
             logger.info(f"Container {container_id} status check #{attempt}: {status_code} ({status_msg})")
 
             if status_code == "FINISHED":
@@ -153,7 +188,10 @@ class MetaPublishingService:
 
         # Step 3: Publish
         logger.info(f"Publishing Instagram container {container_id}...")
-        media_id = self.publish_instagram_container(ig_user_id, access_token, container_id)
+        media_id = self.publish_instagram_container(
+            ig_user_id, access_token, container_id,
+            graph_base_url=graph_base_url, api_version=api_version,
+        )
         return media_id, container_id
 
     # ---------- Facebook Page Photo Publishing Workflow ----------
