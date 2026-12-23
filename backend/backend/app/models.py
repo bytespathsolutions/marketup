@@ -89,6 +89,8 @@ class Post(Base):
     hashtags = Column(JSON, default=list)
     cta = Column(String)
     image_prompt = Column(Text)
+    generated_image = Column(Text, nullable=True)
+    reel_idea = Column(Text, nullable=True)
     status = Column(String, default="pending")  # pending, approved, rejected, scheduled
     ai_model_used = Column(String)
     created_at = Column(DateTime, default=utcnow)

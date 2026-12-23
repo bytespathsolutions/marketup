@@ -444,10 +444,11 @@ fun PostDetailScreen(
 
                                 Button(
                                     onClick = {
+                                        val publishableImage = resolvePublishableImageSource(context, post.generatedImage)
                                         actualPublishingViewModel.publishNow(
                                             postId = post.id,
                                             targetAccountIds = selectedAccountIds.toList(),
-                                            imageSource = post.generatedImage
+                                            imageSource = publishableImage
                                         )
                                     },
                                     enabled = selectedAccountIds.isNotEmpty() && !isPublishing && !hasActiveJobs,
@@ -760,6 +761,28 @@ private fun formatPostCreatedAt(createdAt: String): String {
             .format(formatter)
     }.getOrElse {
         createdAt
+    }
+}
+
+private fun resolvePublishableImageSource(context: Context, imageSource: String?): String? {
+    val raw = imageSource?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+    if (raw.startsWith("https://", ignoreCase = true) ||
+        raw.startsWith("http://", ignoreCase = true) ||
+        raw.contains("base64,", ignoreCase = true)
+    ) {
+        return raw
+    }
+    return try {
+        val uri = Uri.parse(raw)
+        val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: return raw
+        val mime = when {
+            raw.endsWith(".jpg", ignoreCase = true) || raw.endsWith(".jpeg", ignoreCase = true) -> "image/jpeg"
+            raw.endsWith(".webp", ignoreCase = true) -> "image/webp"
+            else -> "image/png"
+        }
+        "data:$mime;base64,${Base64.encodeToString(bytes, Base64.NO_WRAP)}"
+    } catch (_: Exception) {
+        raw
     }
 }
 

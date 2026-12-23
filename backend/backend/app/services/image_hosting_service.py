@@ -146,7 +146,7 @@ class ImageHostingService:
             url = f"{self.public_base_url}/public/media/{file_name}"
             return validate_public_https_url(url, allow_local_dev=meta_settings.allow_local_image_dev)
 
-        ValueError("Unsupported image format. Must be an HTTPS/HTTP URL, local file, or base64 data URL.")
+        raise ValueError("Unsupported image format. Must be an HTTPS/HTTP URL, local file, or base64 data URL.")
 
 
 image_hosting_service = ImageHostingService()
