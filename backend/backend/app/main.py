@@ -16,6 +16,23 @@ from app.routers import ai_content, auth, business, meta_oauth, publishing, medi
 
 Base.metadata.create_all(bind=engine)
 
+
+def _ensure_post_media_columns():
+    try:
+        inspector = inspect(engine)
+        if "posts" in inspector.get_table_names():
+            existing_cols = {c["name"] for c in inspector.get_columns("posts")}
+            with engine.begin() as conn:
+                if "generated_image" not in existing_cols:
+                    conn.execute(text("ALTER TABLE posts ADD COLUMN generated_image TEXT"))
+                if "reel_idea" not in existing_cols:
+                    conn.execute(text("ALTER TABLE posts ADD COLUMN reel_idea TEXT"))
+    except Exception:
+        pass
+
+
+_ensure_post_media_columns()
+
 app = FastAPI(title="MarketUp API", version="1.0.0")
 
 app.add_middleware(
