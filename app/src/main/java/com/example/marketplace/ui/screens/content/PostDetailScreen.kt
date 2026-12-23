@@ -102,11 +102,7 @@ fun PostDetailScreen(
         .take(2)
         .joinToString(" ")
 
-    val headingTitle = if (firstTwoWords.isNotBlank()) {
-        "Post prompt : $firstTwoWords"
-    } else {
-        "Post Review"
-    }
+    val headingTitle = post?.occasion?.takeIf { it.isNotBlank() } ?: "Post Details"
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,

@@ -80,6 +80,7 @@ class AIPipelineTests(unittest.TestCase):
                 "app.services.ai_service.urlopen",
                 side_effect=[
                     TimeoutError("gemini timeout"),
+                    TimeoutError("cf text timeout"),
                     _FakeResponse(json.dumps({"result": {"image": "aW1n"}}).encode("utf-8"), "application/json"),
                 ],
             ),

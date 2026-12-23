@@ -40,10 +40,11 @@ class Settings(BaseSettings):
     api_key: str = ""
     gemini_model: str = "gemini-2.5-flash"
 
-    # AI - Cloudflare Workers AI (Images)
+    # AI - Cloudflare Workers AI (Images & Fallback Text)
     cloudflare_account_id: str = ""
     cloudflare_api_token: str = ""
     cloudflare_image_model: str = "@cf/black-forest-labs/flux-1-schnell"
+    cloudflare_text_model: str = "@cf/meta/llama-3.3-70b-instruct-fp8-fast"
 
     class Config:
         env_file = ".env"

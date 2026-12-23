@@ -1,5 +1,4 @@
 import base64
-from concurrent.futures import ThreadPoolExecutor
 import json
 import logging
 import re
@@ -32,32 +31,27 @@ def _slug(value: str) -> str:
 
 def _build_image_prompt(request: GenerateContentRequest) -> str:
     business = request.business_profile
-    colors = ", ".join(business.brand_colors or []) or "professional, balanced colors"
-    business_name = _clean(business.business_name) or "local business"
-    sector = _clean(business.sector)
+    colors = ", ".join(business.brand_colors or []) or "warm gold, deep navy, and crisp white"
+    business_name = _clean(business.business_name) or "modern brand"
+    sector = _clean(business.sector) or "lifestyle"
     sub_sector = _clean(business.sub_sector)
     description = _clean(business.description)
-    audience = _clean(business.target_audience)
-    personality = _clean(business.brand_personality)
     occasion = _clean(request.occasion)
-    post_type = _clean(request.post_type) or "social media promotional post"
-    goal = _clean(request.goal) or "brand awareness"
 
-    details = [
-        f"Create a premium visual for {business_name}, a business in {sector} {sub_sector}.",
-        f"Business description: {description}." if description else "",
-        f"Target audience: {audience}." if audience else "",
-        f"Brand personality: {personality}." if personality else "",
-        f"Campaign occasion: {occasion}." if occasion else "",
-        f"Post format: {post_type}. Campaign goal: {goal}.",
-        f"Use this brand colour palette: {colors}.",
-        "Create a polished, visually striking social media advertisement.",
-        "Use professional lighting, strong composition, realistic details and premium commercial photography.",
-        "Keep the main subject clear and visually prominent.",
-        "Do not generate text, letters, captions, watermarks, logos or typography.",
-        "Square 1:1 composition, suitable for Instagram and Facebook.",
-    ]
-    return " ".join(part for part in details if part)
+    subject = description or f"a sleek {sector} {sub_sector} studio showcase for {business_name}".strip()
+    occasion_scene = (
+        f"festive {occasion} atmosphere with warm golden bokeh lights and celebratory accents, "
+        if occasion
+        else ""
+    )
+
+    return (
+        f"Editorial commercial photography of {subject}, "
+        f"{occasion_scene}"
+        f"color palette of {colors}, dramatic studio lighting, shallow depth of field, "
+        "clean minimalist composition, crisp focus, ultra-detailed, 8k photorealistic, "
+        "pure visual scene with clean surfaces and empty background space."
+    )
 
 
 def _build_caption(request: GenerateContentRequest) -> str:
@@ -66,27 +60,40 @@ def _build_caption(request: GenerateContentRequest) -> str:
     description = _clean(business.description)
     sector = _clean(business.sub_sector) or _clean(business.sector) or "our services"
     occasion = _clean(request.occasion)
-    audience = _clean(business.target_audience)
+    audience = _clean(business.target_audience) or "our community"
     tone = (_clean(request.tone) or _clean(business.tone_of_voice) or "professional").lower()
 
     opening = (
-        f"Celebrate {occasion} with {name}! This season is the perfect moment to explore something special."
+        f"✨ Celebrating {occasion} with {name}! Here is to new beginnings, fresh ideas, and unforgettable moments ahead."
         if occasion
-        else f"Discover what makes {name} stand out today!"
+        else f"✨ Discover what makes {name} stand out! We are here to bring fresh energy and real value to your day."
     )
     if description:
-        middle = description.rstrip(".") + f". Built with care for {audience or 'our community'}."
+        body = (
+            f"{description.rstrip('.')}. Every detail we craft is designed with {audience} in mind, "
+            f"blending quality, reliability, and care into everything we deliver."
+        )
     else:
-        middle = f"We take pride in delivering trusted {sector} tailored for {audience or 'every customer'}."
+        body = (
+            f"At {name}, we take pride in delivering standout {sector} tailored specifically for {audience}. "
+            "Whether you are exploring something new or returning as a regular, we are focused on making every experience effortless."
+        )
 
     if "friendly" in tone or "casual" in tone:
-        ending = "Drop by or send us a message anytime—we would love to welcome you and share more!"
+        closing = (
+            "What are you most excited about right now? Drop a comment below or send us a DM—we would love to hear from you and help you get started!"
+        )
     elif "luxury" in tone or "premium" in tone:
-        ending = "Experience refined quality, thoughtful craftsmanship, and attention to every detail with us."
+        closing = (
+            "Experience refined quality, thoughtful craftsmanship, and attention to every detail. "
+            "Connect with our team today to explore our latest offerings."
+        )
     else:
-        ending = "Reach out to our team today to learn more and see how we can help you."
+        closing = (
+            "Ready to take the next step? Reach out to our team today, share this post with someone who needs it, and let us build something great together!"
+        )
 
-    return f"{opening}\n\n{middle}\n\n{ending}"
+    return f"{opening}\n\n{body}\n\n{closing}"
 
 
 def _build_hashtags(request: GenerateContentRequest) -> list[str]:
@@ -97,9 +104,9 @@ def _build_hashtags(request: GenerateContentRequest) -> list[str]:
         f"#{_slug(_clean(business.sub_sector))}",
         "#SmallBusiness",
         "#ShopLocal",
-        "#IndiaBusiness",
+        "#BrandGrowth",
         "#SupportLocal",
-        "#BrandAwareness",
+        "#DigitalMarketing",
     ]
 
     result = []
@@ -111,15 +118,7 @@ def _build_hashtags(request: GenerateContentRequest) -> list[str]:
     return result
 
 
-def _call_gemini_text(request: GenerateContentRequest, api_key: str | None = None) -> dict | None:
-    """
-    Generates caption, hashtags, CTA, and reel idea via Google Gemini generateContent API.
-    Falls back to gemini-2.5-flash if the configured model returns 404, and returns None on failure.
-    """
-    effective_key = _clean(api_key) or _clean(settings.api_key)
-    if not effective_key:
-        return None
-
+def _build_copy_prompt(request: GenerateContentRequest) -> str:
     business = request.business_profile
     name = _clean(business.business_name) or "Our Business"
     sector = _clean(business.sector)
@@ -131,21 +130,62 @@ def _call_gemini_text(request: GenerateContentRequest, api_key: str | None = Non
     post_type = _clean(request.post_type) or "Promotional"
     goal = _clean(request.goal) or "engagement"
     preferred_cta = _clean(business.preferred_cta) or "Get in touch with us today!"
+    colors = ", ".join(business.brand_colors or []) or "modern brand colors"
 
-    prompt = (
-        "You are an expert social media copywriter for small businesses. "
-        "Return ONLY valid JSON with keys: "
-        '"caption" (string, 4-6 engaging sentences separated into 2-3 short paragraphs with a strong hook, story/value, and natural emojis), '
-        '"hashtags" (array of 5-7 relevant hashtag strings starting with #), '
-        '"cta" (string, compelling call to action), '
-        '"reel_idea" (string or null). '
-        f"Business: {name} ({sector} {sub_sector}). Description: {description}. "
-        f"Target audience: {audience}. Tone: {tone}. Post type: {post_type}. "
-        f"Occasion: {occasion}. Goal: {goal}. Preferred CTA style: {preferred_cta}. "
-        f"Include hashtags: {request.include_hashtags}. Include CTA: {request.include_cta}. "
-        f"Include reel idea: {request.include_reel_idea}."
+    return (
+        "You are an expert social media strategist and art director for small businesses. "
+        "Return ONLY valid JSON with these exact keys:\n"
+        '- "caption": A rich, high-converting social media caption of 5 to 8 sentences formatted into 3 short paragraphs '
+        "(strong scroll-stopping hook with 1-2 relevant emojis, engaging story/value proposition tailored to the business and occasion, and an interactive closing question).\n"
+        '- "hashtags": Array of 6 to 8 targeted hashtag strings starting with #.\n'
+        '- "cta": A compelling 1-sentence call to action.\n'
+        '- "reel_idea": A creative short-form video/reel concept (or null if Include reel idea is False).\n'
+        '- "image_prompt": A vivid, concrete photorealistic scene description (40-70 words) for an AI image generator depicting a real-world commercial/editorial scene for this business and occasion. '
+        "IMPORTANT: Describe only physical objects, lighting, environment, and mood—NEVER mention text, words, letters, typography, signs, banners, or slogans in image_prompt.\n\n"
+        f"Business Name: {name}\n"
+        f"Industry: {sector} {sub_sector}\n"
+        f"Description: {description or 'Not provided'}\n"
+        f"Target Audience: {audience}\n"
+        f"Brand Colors: {colors}\n"
+        f"Tone: {tone}\n"
+        f"Post Format: {post_type}\n"
+        f"Occasion / Topic: {occasion}\n"
+        f"Goal: {goal}\n"
+        f"Preferred CTA Style: {preferred_cta}\n"
+        f"Include hashtags: {request.include_hashtags}\n"
+        f"Include CTA: {request.include_cta}\n"
+        f"Include reel idea: {request.include_reel_idea}"
     )
 
+
+def _parse_json_content(raw_text: str) -> dict | None:
+    text = raw_text.strip()
+    if text.startswith("```"):
+        text = re.sub(r"^```(?:json)?\s*|\s*```$", "", text, flags=re.DOTALL).strip()
+    try:
+        parsed = json.loads(text)
+    except Exception:
+        match = re.search(r"\{.*\}", text, flags=re.DOTALL)
+        if not match:
+            return None
+        try:
+            parsed = json.loads(match.group(0))
+        except Exception:
+            return None
+    if not isinstance(parsed, dict) or not _clean(parsed.get("caption")):
+        return None
+    return parsed
+
+
+def _call_gemini_text(request: GenerateContentRequest, api_key: str | None = None) -> dict | None:
+    """
+    Generates rich caption, hashtags, CTA, reel idea, and art-directed image prompt via Google Gemini.
+    """
+    effective_key = _clean(api_key) or _clean(settings.api_key)
+    if not effective_key:
+        return None
+
+    prompt = _build_copy_prompt(request)
     configured_model = _clean(settings.gemini_model) or "gemini-2.5-flash"
     models_to_try = [configured_model]
     if configured_model != "gemini-2.5-flash":
@@ -155,7 +195,7 @@ def _call_gemini_text(request: GenerateContentRequest, api_key: str | None = Non
         "contents": [{"parts": [{"text": prompt}]}],
         "generationConfig": {
             "responseMimeType": "application/json",
-            "temperature": 0.7,
+            "temperature": 0.8,
         },
     }
 
@@ -173,11 +213,9 @@ def _call_gemini_text(request: GenerateContentRequest, api_key: str | None = Non
         try:
             with urlopen(req, timeout=15) as resp:
                 raw = json.loads(resp.read().decode("utf-8"))
-            text = raw["candidates"][0]["content"]["parts"][0]["text"].strip()
-            if text.startswith("```"):
-                text = re.sub(r"^```(?:json)?\s*|\s*```$", "", text, flags=re.DOTALL).strip()
-            parsed = json.loads(text)
-            if isinstance(parsed, dict) and _clean(parsed.get("caption")):
+            text = raw["candidates"][0]["content"]["parts"][0]["text"]
+            parsed = _parse_json_content(text)
+            if parsed:
                 return parsed
         except HTTPError as exc:
             err_body = exc.read().decode("utf-8", errors="replace")[:300]
@@ -190,6 +228,45 @@ def _call_gemini_text(request: GenerateContentRequest, api_key: str | None = Non
             return None
 
     return None
+
+
+def _call_cloudflare_text(request: GenerateContentRequest) -> dict | None:
+    """
+    Generates rich caption, hashtags, CTA, reel idea, and art-directed image prompt via Cloudflare Workers AI LLM.
+    Used when Gemini is unavailable or fails.
+    """
+    account_id = _clean(settings.cloudflare_account_id)
+    api_token = _clean(settings.cloudflare_api_token)
+    if not account_id or not api_token:
+        return None
+
+    model = _clean(settings.cloudflare_text_model) or "@cf/meta/llama-3.3-70b-instruct-fp8-fast"
+    url = f"https://api.cloudflare.com/client/v4/accounts/{account_id}/ai/run/{model}"
+    payload = {
+        "messages": [
+            {"role": "system", "content": "You output only valid JSON objects."},
+            {"role": "user", "content": _build_copy_prompt(request)},
+        ],
+        "max_tokens": 700,
+        "temperature": 0.75,
+    }
+    req = Request(
+        url,
+        data=json.dumps(payload).encode("utf-8"),
+        headers={
+            "Content-Type": "application/json",
+            "Authorization": f"Bearer {api_token}",
+        },
+        method="POST",
+    )
+    try:
+        with urlopen(req, timeout=25) as resp:
+            raw = json.loads(resp.read().decode("utf-8"))
+        text = raw.get("result", {}).get("response", "")
+        return _parse_json_content(text)
+    except Exception as exc:
+        logger.warning("Cloudflare text generation failed: %s", exc)
+        return None
 
 
 def _call_cloudflare_image(prompt: str) -> str:
@@ -205,7 +282,7 @@ def _call_cloudflare_image(prompt: str) -> str:
     url = f"https://api.cloudflare.com/client/v4/accounts/{account_id}/ai/run/{model}"
     req = Request(
         url,
-        data=json.dumps({"prompt": prompt, "steps": 4}).encode("utf-8"),
+        data=json.dumps({"prompt": prompt, "steps": 8}).encode("utf-8"),
         headers={
             "Content-Type": "application/json",
             "Authorization": f"Bearer {api_token}",
@@ -240,33 +317,24 @@ def generate_post_content(
     api_key: str | None = None
 ) -> dict:
     """
-    Generates post copy via Google Gemini (with template fallback) and generates
-    the image via Cloudflare Workers AI in parallel for faster response times.
+    Generates rich post copy and an art-directed image prompt via Gemini (with Cloudflare LLM
+    and local template fallbacks), then generates the image via Cloudflare Workers AI.
     """
     business = request.business_profile
-    image_prompt = _build_image_prompt(request) if request.include_image_prompt else ""
+    gemini_text = _call_gemini_text(request, api_key=api_key)
+    cf_text = None if gemini_text else _call_cloudflare_text(request)
+    ai_text = gemini_text or cf_text
 
-    if request.include_image_prompt:
-        logger.info("Running Gemini text + Cloudflare image generation in parallel")
-        with ThreadPoolExecutor(max_workers=2) as executor:
-            text_future = executor.submit(_call_gemini_text, request, api_key)
-            image_future = executor.submit(_call_cloudflare_image, image_prompt)
-            gemini_text = text_future.result()
-            generated_image = image_future.result()
-    else:
-        gemini_text = _call_gemini_text(request, api_key=api_key)
-        generated_image = None
-
-    if gemini_text:
-        caption = _clean(gemini_text.get("caption"))
-        raw_tags = gemini_text.get("hashtags") or []
+    if ai_text:
+        caption = _clean(ai_text.get("caption"))
+        raw_tags = ai_text.get("hashtags") or []
         hashtags = (
-            [t if str(t).startswith("#") else f"#{t}" for t in raw_tags if _clean(t)][:7]
+            [t if str(t).startswith("#") else f"#{t}" for t in raw_tags if _clean(t)][:8]
             if request.include_hashtags
             else []
         )
-        cta = _clean(gemini_text.get("cta")) if request.include_cta else ""
-        reel_idea = _clean(gemini_text.get("reel_idea")) or None if request.include_reel_idea else None
+        cta = _clean(ai_text.get("cta")) if request.include_cta else ""
+        reel_idea = _clean(ai_text.get("reel_idea")) or None if request.include_reel_idea else None
     else:
         caption = _build_caption(request)
         hashtags = _build_hashtags(request) if request.include_hashtags else []
@@ -283,9 +351,20 @@ def generate_post_content(
                 "its products or services, and the experience it offers."
             )
 
-    model_used = f"Gemini ({_clean(settings.gemini_model) or 'gemini-2.5-flash'})" if gemini_text else "Template"
+    image_prompt = ""
+    generated_image = None
+    if gemini_text:
+        model_used = f"Gemini ({_clean(settings.gemini_model) or 'gemini-2.5-flash'})"
+    elif cf_text:
+        model_used = "Cloudflare Llama 3.3"
+    else:
+        model_used = "Template"
 
     if request.include_image_prompt:
+        llm_img_prompt = _clean(ai_text.get("image_prompt")) if ai_text else ""
+        image_prompt = llm_img_prompt or _build_image_prompt(request)
+        logger.info("Sending image generation request to Cloudflare Workers AI")
+        generated_image = _call_cloudflare_image(image_prompt)
         model_used = f"Cloudflare ({_clean(settings.cloudflare_image_model) or 'flux-1-schnell'})"
 
     return {
