@@ -80,8 +80,18 @@ fun AppNavigation(
                     onTimeout = {
                         navigationScope.launch {
                             val isLoggedIn = app.authRepository.isLoggedIn()
-                            val isNewRegistration =
+                            var isNewRegistration =
                                 app.tokenManager.isNewRegistration.first()
+
+                            if (isLoggedIn && isNewRegistration) {
+                                val existingBusiness =
+                                    app.businessRepository.getLocalBusinessProfile().getOrNull()
+                                        ?: app.businessRepository.getMyBusiness().getOrNull()
+                                if (existingBusiness != null) {
+                                    app.tokenManager.setIsNewRegistration(false)
+                                    isNewRegistration = false
+                                }
+                            }
 
                             val destination = when {
                                 !isLoggedIn -> Screen.Welcome.route

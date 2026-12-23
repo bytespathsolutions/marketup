@@ -64,6 +64,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import coil.compose.SubcomposeAsyncImage
+import coil.request.ImageRequest
 import com.example.marketplace.data.models.SocialAccountDto
 import com.example.marketplace.data.repository.BusinessRepository
 import com.example.marketplace.ui.components.BrandSocialLogo
@@ -383,12 +384,26 @@ private fun RichConnectedAccountCard(
                     ) {
                         if (!account.profilePictureUrl.isNullOrBlank()) {
                             SubcomposeAsyncImage(
-                                model = account.profilePictureUrl,
+                                model = ImageRequest.Builder(LocalContext.current)
+                                    .data(account.profilePictureUrl)
+                                    .crossfade(true)
+                                    .build(),
                                 contentDescription = account.accountName,
                                 contentScale = ContentScale.Crop,
                                 modifier = Modifier
                                     .fillMaxSize()
                                     .clip(RoundedCornerShape(14.dp)),
+                                loading = {
+                                    Box(
+                                        modifier = Modifier.fillMaxSize(),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        BrandSocialLogo(
+                                            platform = account.platform,
+                                            modifier = Modifier.size(34.dp)
+                                        )
+                                    }
+                                },
                                 error = {
                                     Box(
                                         modifier = Modifier.fillMaxSize(),

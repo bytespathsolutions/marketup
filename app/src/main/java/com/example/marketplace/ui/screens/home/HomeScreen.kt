@@ -90,12 +90,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import coil.compose.SubcomposeAsyncImage
+import coil.request.ImageRequest
 import com.example.marketplace.MarketplaceApplication
 import com.example.marketplace.data.models.BusinessResponse
 import com.example.marketplace.data.models.PostResponse
@@ -1056,9 +1059,29 @@ private fun ConnectedAccountsSection(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
-                            BrandSocialLogo(
-                                platform = acc.platform
-                            )
+                            if (!acc.profilePictureUrl.isNullOrBlank()) {
+                                SubcomposeAsyncImage(
+                                    model = ImageRequest.Builder(LocalContext.current)
+                                        .data(acc.profilePictureUrl)
+                                        .crossfade(true)
+                                        .build(),
+                                    contentDescription = acc.accountName,
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier
+                                        .size(34.dp)
+                                        .clip(RoundedCornerShape(10.dp)),
+                                    loading = {
+                                        BrandSocialLogo(platform = acc.platform)
+                                    },
+                                    error = {
+                                        BrandSocialLogo(platform = acc.platform)
+                                    }
+                                )
+                            } else {
+                                BrandSocialLogo(
+                                    platform = acc.platform
+                                )
+                            }
 
                             Column {
                                 Text(

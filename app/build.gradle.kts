@@ -8,11 +8,11 @@ plugins {
 
 val debugApiBaseUrl = providers.gradleProperty("marketupApiBaseUrl")
     .orElse(providers.environmentVariable("MARKETUP_API_BASE_URL"))
-    .getOrElse("https://marketup-api-python-i9sq.onrender.com/")
+    .getOrElse("https://marketup-api-python-gty7.onrender.com/")
     .let { if (it.endsWith("/")) it else "$it/" }
 val productionApiBaseUrl = providers.gradleProperty("marketupProductionApiBaseUrl")
     .orElse(providers.environmentVariable("MARKETUP_PRODUCTION_API_BASE_URL"))
-    .orElse("https://marketup-api-python-i9sq.onrender.com/")
+    .orElse("https://marketup-api-python-gty7.onrender.com/")
     .get()
     .trim()
     .let { if (it.endsWith("/")) it else "$it/" }

@@ -36,14 +36,15 @@ class Settings(BaseSettings):
                 raise ValueError("Production security error: account_link_secret must be set to a secure secret in production and cannot be missing, empty, or a placeholder value.")
         return self
 
-    # AI - Gemini
+    # AI - Gemini (Captions, Hashtags, CTAs)
     api_key: str = ""
     gemini_model: str = "gemini-2.5-flash"
-    gemini_image_model: str = "gemini-nano-banana-2.1"
 
-    # AI - Colab SDXL Turbo
-    colab_image_api_url: str = ""
-    colab_image_api_secret: str = ""
+    # AI - Cloudflare Workers AI (Images & Fallback Text)
+    cloudflare_account_id: str = ""
+    cloudflare_api_token: str = ""
+    cloudflare_image_model: str = "@cf/black-forest-labs/flux-1-schnell"
+    cloudflare_text_model: str = "@cf/meta/llama-3.3-70b-instruct-fp8-fast"
 
     class Config:
         env_file = ".env"

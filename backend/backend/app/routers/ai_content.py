@@ -27,6 +27,7 @@ def _get_business_or_404(db: Session, user: User) -> Business:
 def generate_content(
     payload: GenerateContentRequest,
     api_key: str | None = Header(default=None, alias="X-Api-Key"),
+    db: Session = Depends(get_db),
 ):
     try:
         result = generate_post_content(payload, api_key=api_key)
@@ -53,8 +54,27 @@ def generate_content(
             detail="Unexpected content generation failure."
         ) from exc
 
+    post_id = str(uuid4())
+    created_at = datetime.now(timezone.utc)
+    business = db.query(Business).filter(Business.id == result["business_id"]).first()
+    if business:
+        db_post = Post(
+            id=post_id,
+            business_id=business.id,
+            occasion=payload.occasion,
+            caption=result["caption"],
+            hashtags=result["hashtags"],
+            cta=result["cta"],
+            image_prompt=result["image_prompt"],
+            status="pending",
+            ai_model_used=result["model_used"],
+            created_at=created_at,
+        )
+        db.add(db_post)
+        db.commit()
+
     return PostResponse(
-        id=str(uuid4()),
+        id=post_id,
         business_id=result["business_id"],
         occasion=payload.occasion,
         caption=result["caption"],
@@ -65,7 +85,7 @@ def generate_content(
         reel_idea=result["reel_idea"],
         status="pending",
         ai_model_used=result["model_used"],
-        created_at=datetime.now(timezone.utc),
+        created_at=created_at,
     )
 
 
