@@ -329,8 +329,7 @@ fun AppNavigation(
                         navController.navigate(Screen.GenerateContent.route)
                     },
                     viewModel = contentViewModel,
-                    businessRepository = app.businessRepository,
-                    tokenManager = app.tokenManager
+                    businessRepository = app.businessRepository
                 )
             }
 

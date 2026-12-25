@@ -35,6 +35,10 @@ import androidx.compose.material.icons.filled.Policy
 import androidx.compose.material.icons.filled.Security
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.material.icons.filled.VpnKey
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import com.example.marketplace.ui.theme.MkPrimaryButton
+import com.example.marketplace.ui.theme.MkTextButton
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -60,6 +64,16 @@ fun SettingsScreen(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+
+    var showApiKeyDialog by remember { mutableStateOf(false) }
+    val savedApiKey by tokenManager.customApiKey.collectAsState(initial = null)
+    if (showApiKeyDialog) {
+        ManageApiKeyDialog(
+            initialKey = savedApiKey.orEmpty(),
+            onDismiss = { showApiKeyDialog = false },
+            onSave = { key -> scope.launch { tokenManager.saveCustomApiKey(key.trim()) } }
+        )
+    }
 
     val selectedThemeMode by tokenManager.themeMode.collectAsState(initial = "system")
     val selectedBrandColorHex by tokenManager.brandColorHex.collectAsState(initial = "0xFFF0793D")
@@ -316,6 +330,20 @@ fun SettingsScreen(
                         )
                     }
                 }
+            }
+
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(20.dp),
+                color = MaterialTheme.colorScheme.surface,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+            ) {
+                SettingsRowItem(
+                    title = "API Key",
+                    subtitle = "Manage your custom key for post generation",
+                    icon = Icons.Default.VpnKey,
+                    onClick = { showApiKeyDialog = true }
+                )
             }
 
             // Section 3: Help & Guide
@@ -603,4 +631,71 @@ private fun triggerNotification(context: Context) {
     }
 
     Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+}
+
+@Composable
+@OptIn(ExperimentalMaterial3Api::class)
+private fun ManageApiKeyDialog(
+    initialKey: String,
+    onDismiss: () -> Unit,
+    onSave: (String) -> Unit
+) {
+    var apiKey by remember(initialKey) { mutableStateOf(initialKey) }
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        containerColor = MaterialTheme.colorScheme.surface
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .fillMaxHeight(0.7f)
+                .imePadding()
+                .verticalScroll(rememberScrollState())
+                .padding(24.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Default.VpnKey, contentDescription = null, tint = AccentColor)
+                Spacer(Modifier.width(10.dp))
+                Text("Manage API Key", fontWeight = FontWeight.Bold)
+            }
+            Text(
+                "Use your own key after reaching the daily post limit. Clear the field and save to remove your key.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            OutlinedTextField(
+                value = apiKey,
+                onValueChange = { apiKey = it },
+                label = { Text("API key") },
+                placeholder = { Text("Enter your custom API key") },
+                singleLine = true,
+                visualTransformation = PasswordVisualTransformation(),
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(12.dp),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = AccentColor,
+                    unfocusedBorderColor = MaterialTheme.colorScheme.outline
+                )
+            )
+            MkPrimaryButton(
+                onClick = {
+                    onSave(apiKey)
+                    onDismiss()
+                },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("Save Key", fontWeight = FontWeight.Bold)
+            }
+            MkTextButton(
+                onClick = onDismiss,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("Cancel")
+            }
+        }
+    }
 }

@@ -36,7 +36,6 @@ import androidx.compose.material.icons.filled.Cancel
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.HourglassTop
 import androidx.compose.material.icons.filled.Schedule
-import androidx.compose.material.icons.filled.VpnKey
 
 import androidx.compose.material3.*
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -60,13 +59,11 @@ import coil.compose.AsyncImagePainter
 import coil.compose.SubcomposeAsyncImage
 import coil.compose.SubcomposeAsyncImageContent
 
-import com.example.marketplace.data.local.TokenManager
 import com.example.marketplace.data.models.PostResponse
 import com.example.marketplace.ui.theme.*
 import com.example.marketplace.ui.viewmodel.ContentViewModel
 import com.example.marketplace.data.models.BusinessResponse
 import com.example.marketplace.data.repository.BusinessRepository
-import kotlinx.coroutines.launch
 import java.io.File
 import java.io.IOException
 
@@ -80,9 +77,7 @@ fun ContentScreen(
     onAddClick: () -> Unit,
     viewModel: ContentViewModel,
     businessRepository: BusinessRepository,
-    tokenManager: TokenManager? = null
 ) {
-    val scope = rememberCoroutineScope()
     val uiState by viewModel.uiState.collectAsState()
     var selectedFilter by remember { mutableStateOf("All") }
     var selectedPostId by remember { mutableStateOf<String?>(null) }
@@ -118,9 +113,6 @@ fun ContentScreen(
         value = businessRepository.getMyBusiness()
     }
 
-    var showApiKeyDialog by remember { mutableStateOf(false) }
-    val savedApiKey by tokenManager?.customApiKey?.collectAsState(initial = "") ?: remember { mutableStateOf("") }
-
     // Show the selected post as a full-screen detail page.
     // Returning from PostDetailScreen restores the Content screen and its current state.
     selectedPostId?.let { postId ->
@@ -138,7 +130,6 @@ fun ContentScreen(
         topBar = {
             ContentHeader(
                 businessName = businessResult?.getOrNull()?.businessName,
-                onManageApiKeyClick = { showApiKeyDialog = true }
             )
         },
 
@@ -364,91 +355,7 @@ fun ContentScreen(
             shape = RoundedCornerShape(24.dp)
         )
     }
-
-    if (showApiKeyDialog) {
-        ManageApiKeyDialog(
-            initialKey = savedApiKey ?: "",
-            onDismiss = { showApiKeyDialog = false },
-            onSave = { newKey ->
-                scope.launch {
-                    tokenManager?.saveCustomApiKey(newKey)
-                }
-            }
-        )
-    }
 }
-
-
-// ============================================================
-// MANAGE API KEY DIALOG
-// ============================================================
-
-@Composable
-@OptIn(ExperimentalMaterial3Api::class)
-fun ManageApiKeyDialog(
-    initialKey: String,
-    onDismiss: () -> Unit,
-    onSave: (String) -> Unit
-) {
-    var apiKey by remember { mutableStateOf(initialKey) }
-
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-        containerColor = MaterialTheme.colorScheme.surface
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .fillMaxHeight(0.7f)
-                .imePadding()
-                .verticalScroll(rememberScrollState())
-                .padding(24.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Default.VpnKey, contentDescription = null, tint = BrandOrange)
-                Spacer(Modifier.width(10.dp))
-                Text("Manage API Key", fontWeight = FontWeight.Bold)
-            }
-            Text(
-                "If you ran out of your daily post generation limit, you can enter your own custom API key to keep running the post generation.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            OutlinedTextField(
-                value = apiKey,
-                onValueChange = { apiKey = it },
-                label = { Text("API key") },
-                placeholder = { Text("Enter your custom API key") },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(12.dp),
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = BrandOrange,
-                    unfocusedBorderColor = MaterialTheme.colorScheme.outline
-                )
-            )
-            MkPrimaryButton(
-                onClick = {
-                    onSave(apiKey)
-                    onDismiss()
-                },
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text("Save Key", fontWeight = FontWeight.Bold)
-            }
-            MkTextButton(
-                onClick = onDismiss,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text("Cancel")
-            }
-        }
-    }
-}
-
 
 // ============================================================
 // SKELETON POST CARD
@@ -1155,7 +1062,6 @@ fun sharePostToSystem(
 @Composable
 fun ContentHeader(
     businessName: String?,
-    onManageApiKeyClick: () -> Unit
 ) {
 
     Row(
@@ -1181,32 +1087,6 @@ fun ContentHeader(
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-        }
-
-        Surface(
-            onClick = onManageApiKeyClick,
-            shape = RoundedCornerShape(16.dp),
-            color = MaterialTheme.colorScheme.primaryContainer
-        ) {
-            Row(
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Default.VpnKey,
-                    contentDescription = "Manage API Key",
-                    tint = BrandOrange,
-                    modifier = Modifier.size(18.dp)
-                )
-
-                Text(
-                    text = "API Key",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = BrandOrange,
-                    fontWeight = FontWeight.Bold
-                )
-            }
         }
     }
 }
