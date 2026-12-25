@@ -50,7 +50,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -89,14 +88,8 @@ fun ConnectedAccountsScreen(
 
     val allApps = remember {
         listOf(
-            Triple("Instagram", "Connect directly via Instagram Login", true),
-            Triple("Facebook", "Connect directly via Facebook Pages", true),
-            Triple("Twitter / X", "Coming soon", false),
-            Triple("LinkedIn", "Coming soon", false),
-            Triple("WhatsApp", "Coming soon", false),
-            Triple("YouTube", "Coming soon", false),
-            Triple("Pinterest", "Coming soon", false),
-            Triple("TikTok", "Coming soon", false)
+            "Instagram" to "Connect directly via Instagram Login",
+            "Facebook" to "Connect directly via Facebook Pages",
         )
     }
 
@@ -104,7 +97,7 @@ fun ConnectedAccountsScreen(
         connectedAccounts.map { it.platform.lowercase().trim() }.toSet()
     }
     val remainingApps = remember(allApps, connectedPlatforms) {
-        allApps.filter { (appName, _, _) ->
+        allApps.filter { (appName, _) ->
             appName.lowercase().trim() !in connectedPlatforms
         }
     }
@@ -238,18 +231,10 @@ fun ConnectedAccountsScreen(
                     )
                 }
 
-                items(remainingApps, key = { it.first }) { (appName, subtitle, isDirectOAuth) ->
+                items(remainingApps, key = { it.first }) { (appName, subtitle) ->
                     val isThisConnecting = connectingPlatform == appName
                     Surface(
                         onClick = {
-                            if (!isDirectOAuth) {
-                                Toast.makeText(
-                                    context,
-                                    "$appName direct connection is coming soon",
-                                    Toast.LENGTH_SHORT
-                                ).show()
-                                return@Surface
-                            }
                             if (connectingPlatform != null) return@Surface
 
                             scope.launch {
@@ -286,12 +271,10 @@ fun ConnectedAccountsScreen(
                         color = MaterialTheme.colorScheme.surface,
                         border = BorderStroke(
                             1.dp,
-                            if (isDirectOAuth) AccentColor.copy(alpha = 0.35f)
-                            else MaterialTheme.colorScheme.outlineVariant
+                            AccentColor.copy(alpha = 0.35f)
                         ),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .alpha(if (isDirectOAuth) 1f else 0.65f)
                     ) {
                         Row(
                             modifier = Modifier
@@ -325,7 +308,7 @@ fun ConnectedAccountsScreen(
                                 Icon(
                                     imageVector = Icons.Default.ChevronRight,
                                     contentDescription = "Connect $appName",
-                                    tint = if (isDirectOAuth) AccentColor else MaterialTheme.colorScheme.onSurfaceVariant
+                                    tint = AccentColor
                                 )
                             }
                         }

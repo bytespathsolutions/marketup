@@ -2,7 +2,6 @@ package com.example.marketplace.ui.screens.home
 
 import android.content.Intent
 import android.net.Uri
-import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
@@ -1027,7 +1026,7 @@ private fun ConnectedAccountsSection(
                             fontWeight = FontWeight.Bold
                         )
                         Text(
-                            "Link Instagram, Facebook or LinkedIn to publish directly",
+                            "Link Instagram or Facebook to publish directly",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -1208,15 +1207,9 @@ private fun AddConnectedAccountBottomSheet(
     }
 
     val socialApps = listOf(
-        Triple("Instagram", "Connect directly via Instagram Login", true),
-        Triple("Facebook", "Connect directly via Facebook Pages", true),
-        Triple("Twitter / X", "Coming soon", false),
-        Triple("LinkedIn", "Coming soon", false),
-        Triple("WhatsApp", "Coming soon", false),
-        Triple("YouTube", "Coming soon", false),
-        Triple("Pinterest", "Coming soon", false),
-        Triple("TikTok", "Coming soon", false)
-    ).filter { (appName, _, _) ->
+        "Instagram" to "Connect directly via Instagram Login",
+        "Facebook" to "Connect directly via Facebook Pages",
+    ).filter { (appName, _) ->
         appName.lowercase().trim() !in connectedPlatforms
     }
 
@@ -1282,18 +1275,10 @@ private fun AddConnectedAccountBottomSheet(
                 }
             }
 
-            socialApps.forEach { (appName, subtitle, isDirectOAuth) ->
+            socialApps.forEach { (appName, subtitle) ->
                 val isThisConnecting = connectingPlatform == appName
                 Surface(
                     onClick = {
-                        if (!isDirectOAuth) {
-                            Toast.makeText(
-                                context,
-                                "$appName direct connection is coming soon",
-                                Toast.LENGTH_SHORT
-                            ).show()
-                            return@Surface
-                        }
                         if (connectingPlatform != null) return@Surface
 
                         scope.launch {
@@ -1324,12 +1309,10 @@ private fun AddConnectedAccountBottomSheet(
                     color = MaterialTheme.colorScheme.surface,
                     border = BorderStroke(
                         1.dp,
-                        if (isDirectOAuth) AccentColor.copy(alpha = 0.35f)
-                        else MaterialTheme.colorScheme.outlineVariant
+                        AccentColor.copy(alpha = 0.35f)
                     ),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .alpha(if (isDirectOAuth) 1f else 0.65f)
                 ) {
                     Row(
                         modifier = Modifier
@@ -1363,7 +1346,7 @@ private fun AddConnectedAccountBottomSheet(
                             Icon(
                                 imageVector = Icons.Default.ChevronRight,
                                 contentDescription = "Connect $appName",
-                                tint = if (isDirectOAuth) AccentColor else MaterialTheme.colorScheme.onSurfaceVariant
+                                tint = AccentColor
                             )
                         }
                     }
