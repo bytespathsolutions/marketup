@@ -2,6 +2,7 @@ import base64
 import json
 import logging
 import re
+import uuid
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
@@ -37,20 +38,22 @@ def _build_image_prompt(request: GenerateContentRequest) -> str:
     sub_sector = _clean(business.sub_sector)
     description = _clean(business.description)
     occasion = _clean(request.occasion)
+    post_type = _clean(request.post_type) or "Promotional"
 
-    subject = description or f"a sleek {sector} {sub_sector} studio showcase for {business_name}".strip()
-    occasion_scene = (
-        f"festive {occasion} atmosphere with warm golden bokeh lights and celebratory accents, "
-        if occasion
-        else ""
-    )
+    if occasion and description:
+        core_scene = f"{occasion}, featuring {description} for {business_name}"
+    elif occasion:
+        core_scene = f"{occasion} for {business_name} ({sector} {sub_sector})".strip()
+    elif description:
+        core_scene = f"{description} for {business_name}"
+    else:
+        core_scene = f"a sleek {sector} {sub_sector} showcase for {business_name}".strip()
 
     return (
-        f"Editorial commercial photography of {subject}, "
-        f"{occasion_scene}"
-        f"color palette of {colors}, dramatic studio lighting, shallow depth of field, "
-        "clean minimalist composition, crisp focus, ultra-detailed, 8k photorealistic, "
-        "pure visual scene with clean surfaces and empty background space."
+        f"High-craft {post_type.lower()} visual of {core_scene}. "
+        f"Use exact color palette: {colors}. "
+        "Strong focal subject, natural proportions, balanced lighting, crisp sharp details, "
+        "square 1:1 social media composition."
     )
 
 
@@ -140,8 +143,14 @@ def _build_copy_prompt(request: GenerateContentRequest) -> str:
         '- "hashtags": Array of 6 to 8 targeted hashtag strings starting with #.\n'
         '- "cta": A compelling 1-sentence call to action.\n'
         '- "reel_idea": A creative short-form video/reel concept (or null if Include reel idea is False).\n'
-        '- "image_prompt": A vivid, concrete photorealistic scene description (40-70 words) for an AI image generator depicting a real-world commercial/editorial scene for this business and occasion. '
-        "IMPORTANT: Describe only physical objects, lighting, environment, and mood—NEVER mention text, words, letters, typography, signs, banners, or slogans in image_prompt.\n\n"
+        '- "image_style": Must be exactly "photorealistic" or "commercial_graphic". '
+        'Use "photorealistic" for real-world photography, people, hands, food, interiors, events, or natural scenes. '
+        'Use "commercial_graphic" for product mockups, promotional flyers, posters, sale/offer graphics, stylized illustrations, or branded ad layouts.\n'
+        '- "image_prompt": A crisp, concrete visual scene description (40-80 words) for an AI image generator. '
+        "CRITICAL RULES FOR image_prompt: "
+        "1) Preserve ALL user-specified subjects, objects, actions, quantities, colors, setting, and constraints from Occasion / Topic, Description, and Brand Colors verbatim—do NOT replace specific user requests with generic studio scenes or unrelated props. "
+        "2) Specify exact composition, lighting, materials, and square 1:1 framing. "
+        "3) Avoid random/garbled text unless the user explicitly asked for a poster, flyer, sign, or specific words.\n\n"
         f"Business Name: {name}\n"
         f"Industry: {sector} {sub_sector}\n"
         f"Description: {description or 'Not provided'}\n"
@@ -269,22 +278,153 @@ def _call_cloudflare_text(request: GenerateContentRequest) -> dict | None:
         return None
 
 
-def _call_cloudflare_image(prompt: str) -> str:
+_COMMERCIAL_GRAPHIC_KEYWORDS = (
+    "poster",
+    "flyer",
+    "banner",
+    "graphic",
+    "illustration",
+    "vector",
+    "3d render",
+    "mockup",
+    "product shot",
+    "product showcase",
+    "sale",
+    "discount",
+    "offer",
+    "infographic",
+    "logo",
+    "typography",
+    "ad layout",
+    "promotional",
+    "announcement",
+    "brochure",
+    "card",
+)
+
+_PHOTOREALISTIC_KEYWORDS = (
+    "photo",
+    "photography",
+    "photorealistic",
+    "portrait",
+    "person",
+    "people",
+    "hand",
+    "hands",
+    "candid",
+    "lifestyle",
+    "real-world",
+    "interior",
+    "outdoor",
+    "street",
+    "kitchen",
+    "cafe",
+    "restaurant",
+    "food",
+    "behind the scenes",
+)
+
+
+def _select_cloudflare_image_model(
+    request: GenerateContentRequest,
+    prompt: str,
+    ai_text: dict | None = None,
+) -> str:
+    """
+    Selects the most suitable Cloudflare Workers AI image model for the prompt:
+    - @cf/leonardo/lucid-origin for commercial ads, product mockups, posters, and graphic scenes
+    - @cf/black-forest-labs/flux-2-dev for photorealism, people/hands, objects, and strict scene adherence
+    """
+    realism_model = (
+        _clean(settings.cloudflare_image_model_realism)
+        or _clean(settings.cloudflare_image_model)
+        or "@cf/black-forest-labs/flux-2-dev"
+    )
+    commercial_model = (
+        _clean(settings.cloudflare_image_model_commercial)
+        or "@cf/leonardo/lucid-origin"
+    )
+
+    if ai_text:
+        style = _clean(ai_text.get("image_style")).lower()
+        if style in ("commercial_graphic", "commercial", "graphic", "graphic_ad", "ad"):
+            return commercial_model
+        if style in ("photorealistic", "realism", "photo"):
+            return realism_model
+
+    combined = " ".join([
+        _clean(request.occasion),
+        _clean(request.post_type),
+        _clean(request.goal),
+        prompt,
+    ]).lower()
+
+    commercial_score = sum(1 for kw in _COMMERCIAL_GRAPHIC_KEYWORDS if kw in combined)
+    realism_score = sum(1 for kw in _PHOTOREALISTIC_KEYWORDS if kw in combined)
+
+    if commercial_score > realism_score and commercial_score > 0:
+        return commercial_model
+    return realism_model
+
+
+def _encode_multipart_form(fields: dict[str, str]) -> tuple[bytes, str]:
+    """Encodes simple text fields as multipart/form-data for models like flux-2-dev."""
+    boundary = f"----MarketUpBoundary{uuid.uuid4().hex}"
+    chunks: list[bytes] = []
+    for name, value in fields.items():
+        chunks.append(f"--{boundary}\r\n".encode("utf-8"))
+        chunks.append(f'Content-Disposition: form-data; name="{name}"\r\n\r\n'.encode("utf-8"))
+        chunks.append(f"{value}\r\n".encode("utf-8"))
+    chunks.append(f"--{boundary}--\r\n".encode("utf-8"))
+    return b"".join(chunks), f"multipart/form-data; boundary={boundary}"
+
+
+def _call_cloudflare_image(prompt: str, model: str | None = None) -> str:
     """
     Generates an image via Cloudflare Workers AI (10,000 free neurons/day) and returns a base64 data URI.
+    Supports both multipart/form-data models (flux-2-dev) and JSON models (lucid-origin).
     """
     account_id = _clean(settings.cloudflare_account_id)
     api_token = _clean(settings.cloudflare_api_token)
     if not account_id or not api_token:
         raise RuntimeError("CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN must be configured in environment variables.")
 
-    model = _clean(settings.cloudflare_image_model) or "@cf/black-forest-labs/flux-1-schnell"
-    url = f"https://api.cloudflare.com/client/v4/accounts/{account_id}/ai/run/{model}"
+    selected_model = (
+        _clean(model)
+        or _clean(settings.cloudflare_image_model_realism)
+        or _clean(settings.cloudflare_image_model)
+        or "@cf/black-forest-labs/flux-2-dev"
+    )
+    url = f"https://api.cloudflare.com/client/v4/accounts/{account_id}/ai/run/{selected_model}"
+
+    if "flux-2-dev" in selected_model:
+        body, content_type_header = _encode_multipart_form({
+            "prompt": prompt,
+            "width": "1024",
+            "height": "1024",
+            "steps": "25",
+        })
+    elif "lucid-origin" in selected_model:
+        body = json.dumps({
+            "prompt": prompt,
+            "width": 1024,
+            "height": 1024,
+            "guidance": 6.0,
+            "steps": 28,
+        }).encode("utf-8")
+        content_type_header = "application/json"
+    else:
+        body = json.dumps({
+            "prompt": prompt,
+            "steps": 8,
+        }).encode("utf-8")
+        content_type_header = "application/json"
+
     req = Request(
         url,
-        data=json.dumps({"prompt": prompt, "steps": 8}).encode("utf-8"),
+        data=body,
         headers={
-            "Content-Type": "application/json",
+            "Content-Type": content_type_header,
             "Authorization": f"Bearer {api_token}",
         },
         method="POST",
@@ -363,9 +503,10 @@ def generate_post_content(
     if request.include_image_prompt:
         llm_img_prompt = _clean(ai_text.get("image_prompt")) if ai_text else ""
         image_prompt = llm_img_prompt or _build_image_prompt(request)
-        logger.info("Sending image generation request to Cloudflare Workers AI")
-        generated_image = _call_cloudflare_image(image_prompt)
-        model_used = f"Cloudflare ({_clean(settings.cloudflare_image_model) or 'flux-1-schnell'})"
+        selected_image_model = _select_cloudflare_image_model(request, image_prompt, ai_text=ai_text)
+        logger.info("Sending image generation request to Cloudflare Workers AI (%s)", selected_image_model)
+        generated_image = _call_cloudflare_image(image_prompt, model=selected_image_model)
+        model_used = f"Cloudflare ({selected_image_model})"
 
     return {
         "caption": caption,

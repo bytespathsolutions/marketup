@@ -43,7 +43,9 @@ class Settings(BaseSettings):
     # AI - Cloudflare Workers AI (Images & Fallback Text)
     cloudflare_account_id: str = ""
     cloudflare_api_token: str = ""
-    cloudflare_image_model: str = "@cf/black-forest-labs/flux-1-schnell"
+    cloudflare_image_model: str = "@cf/black-forest-labs/flux-2-dev"
+    cloudflare_image_model_realism: str = "@cf/black-forest-labs/flux-2-dev"
+    cloudflare_image_model_commercial: str = "@cf/leonardo/lucid-origin"
     cloudflare_text_model: str = "@cf/meta/llama-3.3-70b-instruct-fp8-fast"
 
     class Config:
