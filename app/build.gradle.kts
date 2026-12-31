@@ -41,7 +41,7 @@ tasks.matching { it.name == "preReleaseBuild" }.configureEach {
 }
 
 android {
-    namespace = "com.example.marketplace"
+    namespace = "com.bytespath.marketplace"
     compileSdk = 35
 
     defaultConfig {
