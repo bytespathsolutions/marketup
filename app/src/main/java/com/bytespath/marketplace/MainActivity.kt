@@ -26,6 +26,7 @@ import androidx.navigation.compose.rememberNavController
 import com.bytespath.marketplace.ui.navigation.AppNavigation
 import com.bytespath.marketplace.ui.navigation.bottomNavItems
 import com.bytespath.marketplace.ui.navigation.Screen
+import com.bytespath.marketplace.ui.navigation.Screen.Splash
 import com.bytespath.marketplace.ui.screens.onboarding.SplashArtwork
 import com.bytespath.marketplace.ui.theme.MarketplaceTheme
 import com.bytespath.marketplace.ui.theme.BrandOrange
@@ -72,20 +73,20 @@ fun MainScreen(useDarkTheme: Boolean = isSystemInDarkTheme()) {
     var startupScreenReady by remember { mutableStateOf(false) }
 
     val showBottomBar = startupScreenReady && currentDestination?.route !in listOf(
-        com.bytespath.marketplace.ui.navigation.Screen.Splash.route,
-        com.bytespath.marketplace.ui.navigation.Screen.Welcome.route,
-        com.bytespath.marketplace.ui.navigation.Screen.BusinessType.route,
-        com.bytespath.marketplace.ui.navigation.Screen.BusinessDetails.route,
-        com.bytespath.marketplace.ui.navigation.Screen.ContactLocation.route,
-        com.bytespath.marketplace.ui.navigation.Screen.BrandVoice.route,
-        com.bytespath.marketplace.ui.navigation.Screen.BusinessProfileSetup.route,
-        com.bytespath.marketplace.ui.navigation.Screen.BusinessProfileEdit.route,
-        com.bytespath.marketplace.ui.navigation.Screen.GenerateContent.route,
-        com.bytespath.marketplace.ui.navigation.Screen.Settings.route,
-        com.bytespath.marketplace.ui.navigation.Screen.DataSecurity.route,
-        com.bytespath.marketplace.ui.navigation.Screen.PrivacyPolicy.route,
-        com.bytespath.marketplace.ui.navigation.Screen.TermsOfService.route,
-        com.bytespath.marketplace.ui.navigation.Screen.ConnectedAccounts.route
+        Splash.route,
+        Screen.Welcome.route,
+        Screen.BusinessType.route,
+        Screen.BusinessDetails.route,
+        Screen.ContactLocation.route,
+        Screen.BrandVoice.route,
+        Screen.BusinessProfileSetup.route,
+        Screen.BusinessProfileEdit.route,
+        Screen.GenerateContent.route,
+        Screen.Settings.route,
+        Screen.DataSecurity.route,
+        Screen.PrivacyPolicy.route,
+        Screen.TermsOfService.route,
+        Screen.ConnectedAccounts.route
     )
 
     Scaffold(
@@ -103,7 +104,7 @@ fun MainScreen(useDarkTheme: Boolean = isSystemInDarkTheme()) {
                     navController = navController,
                     onStartupScreenReady = { startupScreenReady = true }
                 )
-                if (!startupScreenReady && currentDestination?.route != Screen.Splash.route) {
+                if (!startupScreenReady && currentDestination?.route != Splash.route) {
                     SplashArtwork()
                 }
             }
