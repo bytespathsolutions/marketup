@@ -42,18 +42,20 @@ tasks.matching { it.name == "preReleaseBuild" }.configureEach {
 
 android {
     namespace = "com.bytespath.marketplace"
+    //noinspection GradleDependency
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "com.bytespath.marketplace"
+        applicationId = "in.bytespath.marketplace"
         minSdk = 26
+        //noinspection OldTargetApi
         targetSdk = 36
         versionCode = 1
         versionName = "1.0.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "BASE_URL", "\"\"")
-        manifestPlaceholders["appAuthRedirectScheme"] = "com.bytespath.marketplace"
+        manifestPlaceholders["appAuthRedirectScheme"] = "in.bytespath.marketplace"
     }
 
     signingConfigs {
