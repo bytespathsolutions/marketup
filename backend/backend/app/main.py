@@ -50,7 +50,7 @@ app.include_router(publishing.router)
 app.include_router(media_server.router)
 
 
-@app.get("/health")
+@app.api_route("/health", methods=["GET", "HEAD"])
 def health():
     return {"status": "ok"}
 
