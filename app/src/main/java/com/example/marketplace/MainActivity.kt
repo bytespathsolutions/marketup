@@ -83,6 +83,8 @@ fun MainScreen(useDarkTheme: Boolean = isSystemInDarkTheme()) {
         com.example.marketplace.ui.navigation.Screen.GenerateContent.route,
         com.example.marketplace.ui.navigation.Screen.Settings.route,
         com.example.marketplace.ui.navigation.Screen.DataSecurity.route,
+        com.example.marketplace.ui.navigation.Screen.PrivacyPolicy.route,
+        com.example.marketplace.ui.navigation.Screen.TermsOfService.route,
         com.example.marketplace.ui.navigation.Screen.ConnectedAccounts.route
     )
 

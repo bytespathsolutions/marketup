@@ -45,7 +45,7 @@ fun DataSecurityScreen(onBack: () -> Unit) {
                 modifier = Modifier
                     .fillMaxWidth()
                     .statusBarsPadding()
-                    .padding(horizontal = 20.dp, vertical = 16.dp),
+                    .padding(horizontal = 20.dp, vertical = 14.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Surface(
@@ -63,11 +63,18 @@ fun DataSecurityScreen(onBack: () -> Unit) {
                     }
                 }
                 Spacer(Modifier.width(16.dp))
-                Text(
-                    "Data Security & Sovereignty",
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.Bold
-                )
+                Column {
+                    Text(
+                        "Data Security & Privacy",
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        "Privacy guarantees & data protection",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             }
         }
     ) { padding ->
@@ -113,30 +120,30 @@ fun DataSecurityScreen(onBack: () -> Unit) {
 
             // Legal Clause 1: Registration Email & Authentication
             SecurityClauseCard(
-                title = "1. Identity & Registration Email Handling",
+                title = "1. Secure Sign-In & Authentication",
                 icon = Icons.Default.Lock,
-                text = "Only your registration email address and encrypted authentication session tokens are transmitted and managed by our secure cloud identity providers (AWS Cognito / OAuth 2.0). Your password and personal authentication credentials are processed via TLS 1.3 encryption and are never stored in plaintext."
+                text = "Your sign-in credentials and session security are managed through secure cloud authentication. Passwords and personal login credentials are encrypted in transit and are never stored in plaintext."
             )
 
-            // Legal Clause 2: Local Device Storage Sovereignty
+            // Legal Clause 2: Business Data & Cloud Synchronization
             SecurityClauseCard(
-                title = "2. Local Device Storage & Data Sovereignty",
+                title = "2. Business Data & Cloud Synchronization",
                 icon = Icons.Default.PhonelinkSetup,
-                text = "All of your business profiles, financial parameters, sector niches, contact information, target demographics, brand voice preferences, social handles, and generated content remain strictly stored on your local device's encrypted storage (Android DataStore). This business metadata is never uploaded to, aggregated by, or synchronized with central telemetry databases."
+                text = "Your business profile, brand preferences, and generated content are securely stored and synchronized with your personal account in our encrypted cloud backend, allowing seamless access across your devices. We never share, aggregate, or monetize your business records with third parties or telemetry trackers."
             )
 
-            // Legal Clause 3: AI Inference Processing Policy
+            // Legal Clause 3: AI Content Generation Processing
             SecurityClauseCard(
                 title = "3. AI Content Generation Processing",
                 icon = Icons.Default.Security,
-                text = "When you choose to generate content with AI, only the specific creative prompt parameters (e.g. occasion, post type, brand tone) and necessary brand profile context are transmitted via secure HTTPS APIs to run model inference. The resulting generated posts and creatives are stored directly on your local device."
+                text = "When you choose to generate content with AI, only your creative preferences (such as post type, tone, and occasion) are securely transmitted to run the AI model. Your generated posts and designs are then saved safely to your account and device."
             )
 
-            // Legal Clause 4: Asset Rights & Ownership
+            // Legal Clause 4: Asset Rights & Zero Tracking
             SecurityClauseCard(
-                title = "4. Asset Rights & Zero Telemetry Tracking",
+                title = "4. Asset Rights & Zero Tracking",
                 icon = Icons.Default.VerifiedUser,
-                text = "You retain 100% legal ownership, trademark rights, and operational control over all business data entered and AI content generated within MarketUp. MarketUp does not track user behavior across other applications or monetize user business records."
+                text = "You retain 100% legal ownership, commercial rights, and operational control over all business data and AI content you create in MarketUp. We do not track your activity across other apps or sell your business data."
             )
 
             Spacer(Modifier.height(16.dp))

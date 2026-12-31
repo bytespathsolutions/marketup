@@ -60,6 +60,8 @@ fun SettingsScreen(
     tokenManager: TokenManager,
     onBack: () -> Unit,
     onNavigateToDataSecurity: () -> Unit,
+    onNavigateToPrivacyPolicy: () -> Unit = {},
+    onNavigateToTermsOfService: () -> Unit = {},
     onStartTour: () -> Unit = {}
 ) {
     val context = LocalContext.current
@@ -78,9 +80,6 @@ fun SettingsScreen(
     val selectedThemeMode by tokenManager.themeMode.collectAsState(initial = "system")
     val selectedBrandColorHex by tokenManager.brandColorHex.collectAsState(initial = "0xFFF0793D")
     val notificationsEnabled by tokenManager.notificationsEnabled.collectAsState(initial = false)
-
-    var isPrivacyPolicyExpanded by remember { mutableStateOf(false) }
-    var isTermsExpanded by remember { mutableStateOf(false) }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -369,7 +368,7 @@ fun SettingsScreen(
                 }
             }
 
-            // Section 4: Privacy & Legal (Using Expandable Accordions)
+            // Section 4: Privacy & Legal
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
                     "PRIVACY & LEGAL",
@@ -398,20 +397,12 @@ fun SettingsScreen(
                             thickness = 1.dp
                         )
 
-                        SettingsAccordionItem(
+                        SettingsRowItem(
                             title = "Privacy Policy",
                             subtitle = "Read how your business data is protected",
                             icon = Icons.Default.Policy,
-                            expanded = isPrivacyPolicyExpanded,
-                            onToggle = { isPrivacyPolicyExpanded = !isPrivacyPolicyExpanded }
-                        ) {
-                            Text(
-                                text = "MarketUp is committed to protecting your privacy. Authentication credentials are encrypted and processed through AWS Cognito. Your business profile, post parameters, and creative assets reside locally on your device. We do not sell or monetize your private business data.",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                lineHeight = 22.sp
-                            )
-                        }
+                            onClick = onNavigateToPrivacyPolicy
+                        )
 
                         HorizontalDivider(
                             modifier = Modifier.padding(horizontal = 20.dp),
@@ -419,20 +410,12 @@ fun SettingsScreen(
                             thickness = 1.dp
                         )
 
-                        SettingsAccordionItem(
+                        SettingsRowItem(
                             title = "Terms of Service",
                             subtitle = "Usage terms and commercial ownership",
                             icon = Icons.Default.Policy,
-                            expanded = isTermsExpanded,
-                            onToggle = { isTermsExpanded = !isTermsExpanded }
-                        ) {
-                            Text(
-                                text = "By using MarketUp, you retain full ownership and intellectual rights over all AI-generated content produced for your business. MarketUp provides creative generation tools on an as-is basis. Business owners remain responsible for final content verification prior to public broadcast.",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                lineHeight = 22.sp
-                            )
-                        }
+                            onClick = onNavigateToTermsOfService
+                        )
                     }
                 }
             }

@@ -28,6 +28,8 @@ sealed class Screen(
     }
     object Settings : Screen("settings")
     object DataSecurity : Screen("data_security")
+    object PrivacyPolicy : Screen("privacy_policy")
+    object TermsOfService : Screen("terms_of_service")
     object ConnectedAccounts : Screen("connected_accounts")
     object Notifications : Screen("notifications", "Notifications")
     object Home : Screen("home", "Home", Icons.Default.Home)

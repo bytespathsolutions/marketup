@@ -28,7 +28,9 @@ import com.example.marketplace.ui.screens.onboarding.*
 import com.example.marketplace.ui.screens.profile.ProfileScreen
 import com.example.marketplace.ui.screens.profile.BusinessProfileSetupScreen
 import com.example.marketplace.ui.screens.settings.DataSecurityScreen
+import com.example.marketplace.ui.screens.settings.PrivacyPolicyScreen
 import com.example.marketplace.ui.screens.settings.SettingsScreen
+import com.example.marketplace.ui.screens.settings.TermsOfServiceScreen
 import com.example.marketplace.ui.viewmodel.OnboardingViewModel
 import com.example.marketplace.ui.viewmodel.ContentViewModel
 import com.example.marketplace.ui.viewmodel.BusinessProfileViewModel
@@ -446,12 +448,34 @@ fun AppNavigation(
                     onNavigateToDataSecurity = {
                         navController.navigate(Screen.DataSecurity.route)
                     },
+                    onNavigateToPrivacyPolicy = {
+                        navController.navigate(Screen.PrivacyPolicy.route)
+                    },
+                    onNavigateToTermsOfService = {
+                        navController.navigate(Screen.TermsOfService.route)
+                    },
                     onStartTour = startTour
                 )
             }
 
             composable(Screen.DataSecurity.route) {
                 DataSecurityScreen(
+                    onBack = {
+                        navController.popBackStack()
+                    }
+                )
+            }
+
+            composable(Screen.PrivacyPolicy.route) {
+                PrivacyPolicyScreen(
+                    onBack = {
+                        navController.popBackStack()
+                    }
+                )
+            }
+
+            composable(Screen.TermsOfService.route) {
+                TermsOfServiceScreen(
                     onBack = {
                         navController.popBackStack()
                     }
