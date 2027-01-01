@@ -34,7 +34,7 @@ class AuthRepository(
         const val ISSUER_URI = "https://cognito-idp.ap-southeast-2.amazonaws.com/ap-southeast-2_OF9btlw6d"
         const val HOSTED_UI_DOMAIN = "https://ap-southeast-2of9btlw6d.auth.ap-southeast-2.amazoncognito.com"
         const val CLIENT_ID = "3sgl70i5v1fsvlp9qu1aa8it28"
-        const val REDIRECT_URI = "com.bytespath.marketplace://oauth2redirect"
+        const val REDIRECT_URI = "com.bytespath.marketup://oauth2redirect"
         const val SCOPES = "openid email profile"
     }
 
