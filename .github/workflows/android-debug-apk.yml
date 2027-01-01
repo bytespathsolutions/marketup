@@ -1,0 +1,121 @@
+name: MarketUp Android Debug APK
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "app/**"
+      - "gradle/**"
+      - "build.gradle.kts"
+      - "settings.gradle.kts"
+      - "gradle.properties"
+      - "gradlew"
+      - ".github/workflows/android-debug-apk.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "app/**"
+      - "gradle/**"
+      - "build.gradle.kts"
+      - "settings.gradle.kts"
+      - "gradle.properties"
+      - "gradlew"
+      - ".github/workflows/android-debug-apk.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build-debug-apk:
+    name: Lint, Unit Tests & Debug APK
+    runs-on: ubuntu-latest
+
+    env:
+      MARKETUP_API_BASE_URL: ${{ vars.MARKETUP_API_BASE_URL || 'https://marketup-api-python-gty7.onrender.com/' }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Make Gradle wrapper executable
+        run: chmod +x ./gradlew
+
+      - name: Run Android Lint
+        run: ./gradlew lintDebug
+
+      - name: Run Unit Tests
+        run: ./gradlew testDebugUnitTest
+
+      - name: Build Debug APK
+        run: ./gradlew assembleDebug
+
+      - name: Prepare versioned Debug APK
+        run: |
+          mkdir -p dist
+          cp app/build/outputs/apk/debug/app-debug.apk "dist/marketup-debug-build-${{ github.run_number }}.apk"
+
+      - name: Upload Debug APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: marketup-debug-apk-build-${{ github.run_number }}
+          path: dist/marketup-debug-build-${{ github.run_number }}.apk
+          retention-days: 30
+          if-no-files-found: error
+
+      - name: Upload Lint & Test Reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: marketup-reports-build-${{ github.run_number }}
+          path: |
+            app/build/reports/lint-results-debug.html
+            app/build/reports/tests/testDebugUnitTest/
+          retention-days: 30
+          if-no-files-found: ignore
+
+      - name: Write Build Summary
+        if: always()
+        run: |
+          echo "### MarketUp Debug APK Build #${{ github.run_number }}" >> "$GITHUB_STEP_SUMMARY"
+          echo "- **Branch:** \`${{ github.ref_name }}\`" >> "$GITHUB_STEP_SUMMARY"
+          echo "- **Commit:** \`${{ github.sha }}\`" >> "$GITHUB_STEP_SUMMARY"
+          echo "- **API Base URL:** \`${MARKETUP_API_BASE_URL}\`" >> "$GITHUB_STEP_SUMMARY"
+          echo "- **APK:** \`marketup-debug-build-${{ github.run_number }}.apk\` (artifact retained 30 days)" >> "$GITHUB_STEP_SUMMARY"
+
+  publish-debug-release:
+    name: Publish Debug APK to Releases
+    needs: build-debug-apk
+    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Download Debug APK Artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: marketup-debug-apk-build-${{ github.run_number }}
+          path: dist
+
+      - name: Publish Debug APK on GitHub Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: debug-build-${{ github.run_number }}
+          name: MarketUp Debug Build #${{ github.run_number }}
+          prerelease: true
+          generate_release_notes: true
+          files: dist/marketup-debug-build-${{ github.run_number }}.apk

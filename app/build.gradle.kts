@@ -41,13 +41,15 @@ tasks.matching { it.name == "preReleaseBuild" }.configureEach {
 }
 
 android {
-    namespace = "com.example.marketplace"
-    compileSdk = 35
+    namespace = "com.bytespath.marketplace"
+    //noinspection GradleDependency
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.bytespath.marketup"
         minSdk = 26
-        targetSdk = 35
+        //noinspection OldTargetApi
+        targetSdk = 36
         versionCode = 1
         versionName = "1.0.0"
 
