@@ -45,7 +45,7 @@ android {
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "in.bytespath.marketplace"
+        applicationId = "com.bytespath.marketup"
         minSdk = 26
         targetSdk = 35
         versionCode = 1
@@ -53,7 +53,7 @@ android {
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "BASE_URL", "\"\"")
-        manifestPlaceholders["appAuthRedirectScheme"] = "in.bytespath.marketplace"
+        manifestPlaceholders["appAuthRedirectScheme"] = "com.bytespath.marketup"
     }
 
     signingConfigs {
