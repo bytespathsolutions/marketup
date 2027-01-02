@@ -85,6 +85,7 @@ fun PostDetailScreen(
     val postHistory by actualPublishingViewModel.postHistory.collectAsState()
 
     val selectedAccountIds = remember { mutableStateListOf<String>() }
+    val coroutineScope = rememberCoroutineScope()
 
     LaunchedEffect(postId) {
         actualPublishingViewModel.loadConnectedAccounts()
@@ -444,12 +445,14 @@ fun PostDetailScreen(
 
                                 Button(
                                     onClick = {
-                                        val publishableImage = resolvePublishableImageSource(context, post.generatedImage)
-                                        actualPublishingViewModel.publishNow(
-                                            postId = post.id,
-                                            targetAccountIds = selectedAccountIds.toList(),
-                                            imageSource = publishableImage
-                                        )
+                                        coroutineScope.launch {
+                                            val publishableImage = resolvePublishableImageSource(context, post.generatedImage)
+                                            actualPublishingViewModel.publishNow(
+                                                postId = post.id,
+                                                targetAccountIds = selectedAccountIds.toList(),
+                                                imageSource = publishableImage
+                                            )
+                                        }
                                     },
                                     enabled = selectedAccountIds.isNotEmpty() && !isPublishing && !hasActiveJobs,
                                     modifier = Modifier
@@ -764,27 +767,28 @@ private fun formatPostCreatedAt(createdAt: String): String {
     }
 }
 
-private fun resolvePublishableImageSource(context: Context, imageSource: String?): String? {
-    val raw = imageSource?.trim()?.takeIf { it.isNotEmpty() } ?: return null
-    if (raw.startsWith("https://", ignoreCase = true) ||
-        raw.startsWith("http://", ignoreCase = true) ||
-        raw.contains("base64,", ignoreCase = true)
-    ) {
-        return raw
-    }
-    return try {
-        val uri = Uri.parse(raw)
-        val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: return raw
-        val mime = when {
-            raw.endsWith(".jpg", ignoreCase = true) || raw.endsWith(".jpeg", ignoreCase = true) -> "image/jpeg"
-            raw.endsWith(".webp", ignoreCase = true) -> "image/webp"
-            else -> "image/png"
+private suspend fun resolvePublishableImageSource(context: Context, imageSource: String?): String? =
+    withContext(Dispatchers.IO) {
+        val raw = imageSource?.trim()?.takeIf { it.isNotEmpty() } ?: return@withContext null
+        if (raw.startsWith("https://", ignoreCase = true) ||
+            raw.startsWith("http://", ignoreCase = true) ||
+            raw.contains("base64,", ignoreCase = true)
+        ) {
+            return@withContext raw
         }
-        "data:$mime;base64,${Base64.encodeToString(bytes, Base64.NO_WRAP)}"
-    } catch (_: Exception) {
-        raw
+        try {
+            val uri = Uri.parse(raw)
+            val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: return@withContext raw
+            val mime = when {
+                raw.endsWith(".jpg", ignoreCase = true) || raw.endsWith(".jpeg", ignoreCase = true) -> "image/jpeg"
+                raw.endsWith(".webp", ignoreCase = true) -> "image/webp"
+                else -> "image/png"
+            }
+            "data:$mime;base64,${Base64.encodeToString(bytes, Base64.NO_WRAP)}"
+        } catch (_: Exception) {
+            raw
+        }
     }
-}
 
 @Composable
 private fun DetailBlock(label: String, value: String) {

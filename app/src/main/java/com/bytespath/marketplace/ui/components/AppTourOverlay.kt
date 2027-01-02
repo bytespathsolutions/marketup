@@ -23,7 +23,7 @@ import androidx.navigation.NavHostController
 import com.bytespath.marketplace.ui.navigation.Screen
 import com.bytespath.marketplace.ui.theme.AccentColor
 
-private val TourBottomNavigationSpace = 84.dp
+private val TourBottomNavigationSpace = 92.dp
 
 data class TourStepData(
     val stepNumber: Int,

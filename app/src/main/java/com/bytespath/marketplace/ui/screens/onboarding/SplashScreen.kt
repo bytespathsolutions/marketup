@@ -657,11 +657,12 @@ private fun BottomNavigationSkeleton(
             .fillMaxWidth()
             .navigationBarsPadding()
             .padding(
-                start = 12.dp,
-                end = 12.dp,
-                bottom = 6.dp
+                start = 14.dp,
+                end = 14.dp,
+                top = 6.dp,
+                bottom = 14.dp
             ),
-        shape = RoundedCornerShape(36.dp),
+        shape = RoundedCornerShape(28.dp),
         color = colors.surface,
         border = androidx.compose.foundation.BorderStroke(
             1.dp,
