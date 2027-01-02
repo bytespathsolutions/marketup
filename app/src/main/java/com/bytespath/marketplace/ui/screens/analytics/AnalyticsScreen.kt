@@ -231,7 +231,7 @@ private fun AnalyticsContent(
                 start = 20.dp,
                 top = 16.dp,
                 end = 20.dp,
-                bottom = 88.dp + WindowInsets.navigationBars.asPaddingValues()
+                bottom = 96.dp + WindowInsets.navigationBars.asPaddingValues()
                     .calculateBottomPadding()
             ),
         verticalArrangement = Arrangement.spacedBy(20.dp)

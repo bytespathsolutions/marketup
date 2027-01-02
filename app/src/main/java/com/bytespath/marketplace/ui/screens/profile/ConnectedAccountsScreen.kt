@@ -153,7 +153,7 @@ fun ConnectedAccountsScreen(
                 start = 20.dp,
                 end = 20.dp,
                 top = 8.dp,
-                bottom = 88.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+                bottom = 96.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
             ),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {

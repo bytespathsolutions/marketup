@@ -282,7 +282,7 @@ private fun EmptyBusinessProfile(
                 start = 20.dp,
                 top = 20.dp,
                 end = 20.dp,
-                bottom = 88.dp + WindowInsets.navigationBars
+                bottom = 96.dp + WindowInsets.navigationBars
                     .asPaddingValues()
                     .calculateBottomPadding()
             ),
@@ -700,7 +700,7 @@ private fun ProfileContent(
                 start = 20.dp,
                 end = 20.dp,
                 top = 20.dp,
-                bottom = 88.dp + WindowInsets.navigationBars
+                bottom = 96.dp + WindowInsets.navigationBars
                     .asPaddingValues()
                     .calculateBottomPadding()
             ),
